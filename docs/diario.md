@@ -153,7 +153,10 @@ Verificación OK. Primera línea: [Event "Rated Classical game"]
 
 En ejecuciones posteriores, el script indica que el fichero ya existe y se limita a verificarlo.
 
-Commit de lo que llevamos hasta ahora.
+**Commit de lo que llevamos hasta ahora.**
+
+
+
 
 ## Estado del proyecto
 
@@ -164,3 +167,7 @@ Commit de lo que llevamos hasta ahora.
 - [x] Git instalado.
 - [x] Archivo `.gitignore` creado.
 - [x] Repositorio creado en GitHub.
+- [x] Dataset de enero de 2013 seleccionado y documentado.
+- [x] Formato FEN, EPD y PGN estudiado.
+- [x] Script de descarga reproducible creado en `src/python/download.py`.
+- [x] Integridad del fichero descargado verificada.
