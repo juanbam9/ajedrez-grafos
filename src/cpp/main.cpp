@@ -24,5 +24,6 @@ int main(int argc, char* argv[]) {
         if (nivel[i] != g.nodos[i].ply) distintos++;
     }
     cout << "Nodos con nivel BFS distinto del ply de Python: " << distintos << endl;
+    detectarCiclos(g);
     return 0;
 }

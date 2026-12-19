@@ -86,3 +86,45 @@ vector<int> bfsNiveles(const Grafo& g, int origen, const string& ficheroSalida) 
     }
     return nivel;
 }
+
+// Función recursiva auxiliar
+static void dfsColores(const Grafo& g, int v, vector<int>& estado, vector<int>& padre,
+                       long& retrocesos, vector<int>& ciclo) {
+    estado[v] = 1;                               // v pasa a "en proceso"
+    for (const Arista& a : g.ady[v]) {
+        int u = a.destino;
+        if (estado[u] == 0) {                    // u no visitado: bajamos
+            padre[u] = v;
+            dfsColores(g, u, estado, padre, retrocesos, ciclo);
+        } else if (estado[u] == 1) {             // u en proceso: ¡arco de retroceso!
+            retrocesos++;
+            if (ciclo.empty()) {                   // guardamos solo el primer ciclo
+                for (int w = v; w != u; w = padre[w]) ciclo.push_back(w);
+                ciclo.push_back(u);
+                reverse(ciclo.begin(), ciclo.end());   // ciclo = u -> ... -> v (-> u)
+            }
+        }
+        // si estado[u] == 2, ya está terminado: no hay ciclo por ese lado
+    }
+    estado[v] = 2;                               // v pasa a "terminado"
+}
+
+bool detectarCiclos(const Grafo& g) {
+    int n = g.numNodos();
+    vector<int> estado(n, 0), padre(n, -1), ciclo;
+    long retrocesos = 0;
+
+    for (int v = 0; v < n; v++) {                  // como en clase: desde todos los nodos
+        if (estado[v] == 0) dfsColores(g, v, estado, padre, retrocesos, ciclo);
+    }
+
+    cout << "Arcos de retroceso (ciclos): " << retrocesos << endl;
+    if (retrocesos == 0) {
+        cout << "El grafo es un DAG" << endl;
+    } else {
+        cout << "Primer ciclo encontrado:" << endl;
+        for (int w : ciclo) cout << "  nodo " << w << " \"" << g.nodos[w].secuencia << "\"" << endl;
+        cout << "  (y vuelta al nodo " << ciclo[0] << ")" << endl;
+    }
+    return retrocesos == 0;
+}
