@@ -1,0 +1,40 @@
+INFORME ESTADISTICO DEL GRAFO DE AJEDREZ
+=============================================
+
+Total de nodos: 436169
+Total de aristas: 469418
+Total de partidas contabilizadas en aristas: 1438004
+
+RESULTADOS DE LAS PARTIDAS
+Victorias blancas: 735630
+Tablas: 47359
+Victorias negras: 655015
+
+DISTRIBUCION DE NODOS POR PLY
+Ply 0: 1 nodos
+Ply 1: 20 nodos
+Ply 2: 285 nodos
+Ply 3: 1622 nodos
+Ply 4: 5428 nodos
+Ply 5: 11973 nodos
+Ply 6: 22126 nodos
+Ply 7: 33743 nodos
+Ply 8: 47623 nodos
+Ply 9: 60936 nodos
+Ply 10: 74157 nodos
+Ply 11: 84620 nodos
+Ply 12: 93635 nodos
+
+TOP 10 NODOS POR GRADO DE SALIDA
+Nodo 57: 30 salidas
+Nodo 3: 29 salidas
+Nodo 25: 29 salidas
+Nodo 2: 28 salidas
+Nodo 26: 27 salidas
+Nodo 582: 27 salidas
+Nodo 141: 26 salidas
+Nodo 1263: 26 salidas
+Nodo 2509: 26 salidas
+Nodo 14: 25 salidas
+
+FIN DEL INFORME
