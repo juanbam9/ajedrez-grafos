@@ -1,4 +1,5 @@
 #include "grafo.h"
+#include "algoritmos.h"
 #include <iostream>
 
 using namespace std;
@@ -15,5 +16,13 @@ int main(int argc, char* argv[]) {
 
     cout << "Nodos:   " << g.numNodos() << endl;
     cout << "Aristas: " << g.numAristas() << endl;
+    analizarGrados(g, "results/grados_mini.csv");
+    vector<int> nivel = bfsNiveles(g, 0, "results/bfs_mini.csv");
+    // Comprobación cruzada: el nivel BFS debe coincidir con el ply mínimo de Python
+    int distintos = 0;
+    for (int i = 0; i < g.numNodos(); i++) {
+        if (nivel[i] != g.nodos[i].ply) distintos++;
+    }
+    cout << "Nodos con nivel BFS distinto del ply de Python: " << distintos << endl;
     return 0;
 }
