@@ -23,7 +23,7 @@ texto = abrir_pgn(FICHERO)
 print("=== Cabeceras ===")
 for i in range(5):
     partida = chess.pgn.read_game(texto)
-    h = partida.headers
+    h = partida.headers 
     print(i, h["Result"], h["WhiteElo"], h["BlackElo"], h["ECO"], h["Opening"])
 
 # --- 4.2 y 4.3: recorrer las jugadas de la siguiente partida ---

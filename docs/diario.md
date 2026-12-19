@@ -155,8 +155,82 @@ En ejecuciones posteriores, el script indica que el fichero ya existe y se limit
 
 **Commit de lo que llevamos hasta ahora.**
 
+## 3. Modelado del problema como grafo
 
+### 3.1. Lectura de las partidas
 
+Para interpretar las partidas utilizamos la biblioteca de Python **chess** (`python-chess`), que implementa todas las reglas del ajedrez: legalidad de los movimientos, enroques, capturas al paso, promociones, etc. Esto nos permite reconstruir la posición del tablero tras cada jugada sin tener que programar un motor de reglas, una tarea compleja y ajena a los objetivos de la asignatura. Por este motivo, la conversión de partidas a posiciones se realiza en la fase de preprocesado en Python, mientras que la construcción del grafo y los algoritmos se implementan en C++.
+
+Las partidas se leen una a una mediante la función `chess.pgn.read_game`, que procesa el fichero de forma secuencial. Así no es necesario cargar en memoria las más de 120.000 partidas a la vez. Para cada partida se recorren sus jugadas en orden y, por cada una, se obtienen tres datos:
+
+1. La posición de origen, antes de realizar la jugada.
+2. La jugada en notación algebraica estándar (SAN). Debe obtenerse antes de ejecutar el movimiento, porque su notación depende de la pieza que ocupa la casilla de origen.
+3. La posición de destino, tras realizar la jugada.
+
+### 3.2. Definición del grafo
+
+A partir de lo anterior, el problema se modela como un grafo dirigido y ponderado:
+
+- **Vértices:** cada posición distinta del tablero que aparece en el dataset.
+- **Aristas:** cada jugada que lleva de una posición a otra. El grafo es dirigido porque una jugada transforma una posición en otra en un único sentido.
+- **Pesos:** el número de partidas del dataset en las que se ha realizado esa jugada desde esa posición. Además, cada arista almacena cuántas de esas partidas terminaron en victoria de blancas, tablas o victoria de negras.
+
+Con este modelo, cada partida es un camino en el grafo que parte del vértice de la posición inicial, y el dataset completo es la unión de todos esos caminos. Cuando varias partidas comparten una jugada, no se crea una arista nueva, sino que se incrementa el peso de la existente.
+
+### 3.3. Identificación de las posiciones: FEN frente a EPD
+
+Para identificar cada vértice necesitamos una representación textual única de cada posición. El formato estándar es **FEN** (Forsyth-Edwards Notation), que describe una posición en una línea con seis campos:
+
+| Campo | Ejemplo (posición inicial) | Significado |
+|---|---|---|
+| 1. Piezas | `rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR` | Ubicación de cada pieza, fila a fila |
+| 2. Turno | `w` | Bando al que le toca mover |
+| 3. Enroques | `KQkq` | Enroques aún disponibles |
+| 4. Captura al paso | `-` | Casilla en la que es posible capturar al paso |
+| 5. Reloj de 50 jugadas | `0` | Medias jugadas desde la última captura o movimiento de peón |
+| 6. Número de jugada | `1` | Contador de jugadas de la partida |
+
+Los cuatro primeros campos determinan completamente la posición (qué hay en el tablero y qué movimientos son legales), mientras que los dos últimos son contadores que dependen del camino seguido para llegar a ella. Si se usara el FEN completo como identificador, una misma posición alcanzada por caminos distintos generaría vértices diferentes.
+
+Por ello utilizamos el formato **EPD** (Extended Position Description), que contiene únicamente los cuatro primeros campos.
+
+### 3.4. Transposiciones: por qué un grafo y no un árbol
+
+Una transposición se produce cuando dos secuencias de jugadas distintas conducen a la misma posición. Lo comprobamos experimentalmente con estas dos secuencias:
+
+- **Secuencia A:** `1. d4 d5 2. Nf3`
+- **Secuencia B:** `1. Nf3 d5 2. d4`
+
+Ambas producen exactamente la misma disposición de piezas, pero sus FEN difieren en el campo 5: en la secuencia A la última jugada es de caballo y el contador vale 1, mientras que en la B es de peón y el contador se reinicia a 0. En cambio, sus EPD son idénticos, por lo que en nuestro grafo ambas secuencias llegan al mismo vértice.
+
+Esta es la razón por la que el modelo adecuado es un grafo y no un árbol: en un árbol, cada posición tendría un único camino desde la raíz, y las transposiciones aparecerían como nodos duplicados. En nuestro grafo, los vértices con más de una arista entrante (grado de entrada mayor que 1) corresponden precisamente a transposiciones, lo que nos permite estudiarlas de forma directa.
+
+### 3.5. Profundidad del análisis
+
+Limitamos el análisis a las 12 primeras medias jugadas (6 movimientos de cada bando) de cada partida, por dos motivos:
+
+- **Objetivo del estudio:** el proyecto se centra en las aperturas, y las primeras jugadas son las que definen la apertura y sus variantes principales.
+- **Tamaño del grafo:** el número de posiciones distintas crece muy rápidamente con la profundidad. Pasadas las primeras jugadas, casi cada partida genera posiciones únicas que no comparte con ninguna otra, lo que aumentaría el tamaño del grafo sin aportar información sobre patrones comunes.
+
+La profundidad está definida como un parámetro del programa (`MAX_PLY`), por lo que puede modificarse fácilmente para estudiar su efecto en experimentos posteriores.
+
+## 4. Validación con un grafo de prueba
+
+Antes de ejecutar los algoritmos sobre el dataset real, que contiene cientos de miles de nodos y cuyos resultados no se pueden comprobar manualmente, construimos un grafo de prueba de pequeño tamaño cuyos resultados conocemos de antemano. Si la implementación en C++ produce sobre este grafo los mismos resultados que el cálculo manual, tenemos una garantía razonable de que funciona correctamente.
+
+El grafo de prueba (`tests/mini_nodes.csv` y `tests/mini_edges.csv`) sigue exactamente el mismo formato que los ficheros generados por el preprocesado y representa 10 partidas ficticias con tres primeras jugadas distintas (`d4`, `Nf3` y `e4`). Consta de 9 nodos y 9 aristas y se diseñó para incluir deliberadamente los casos relevantes para nuestro análisis:
+
+- Una transposición: las secuencias `d4 d5 Nf3` y `Nf3 d5 d4` conducen a la misma posición (nodo 5), que por tanto tiene grado de entrada 2.
+- Una bifurcación: tras `e4`, el nodo 6 tiene dos continuaciones (`e5` y `c5`).
+- Conservación del flujo: el número de partidas que entra en cada nodo coincide con la suma de las que salen por sus aristas (por ejemplo, al nodo 6 llegan 5 partidas y salen `3 + 2`).
+
+![Grafo de prueba y simulación del recorrido BFS](Photo%20from%202026-12-19%2010-14-17.557199.jpeg)
+
+Calculamos a mano los resultados esperados, simulando paso a paso el recorrido en anchura (BFS) desde el nodo 0 con la ayuda de una tabla del estado de la cola:
+
+La simulación del BFS pone de manifiesto un aspecto fundamental del recorrido de grafos frente al de árboles: el nodo 5 se descubre dos veces (desde el nodo 3 y desde el nodo 4), pero gracias al control de nodos visitados solo se introduce en la cola la primera vez. Esto garantiza que cada nodo se procese una única vez y que el coste del recorrido sea $O(|V| + |E|)$.
+
+Además, el nivel BFS de cada nodo corresponde a la distancia mínima desde la posición inicial. En los datos reales, una misma posición puede alcanzarse a distintas profundidades (por ejemplo, la secuencia `Nf3 Nf6 Ng1 Ng8` vuelve a la posición inicial tras cuatro medias jugadas), por lo que utilizaremos la coincidencia entre el nivel BFS calculado en C++ y la profundidad mínima (`ply`) calculada en Python como comprobación cruzada entre ambas fases del proyecto.
 
 ## Estado del proyecto
 
@@ -171,3 +245,10 @@ En ejecuciones posteriores, el script indica que el fichero ya existe y se limit
 - [x] Formato FEN, EPD y PGN estudiado.
 - [x] Script de descarga reproducible creado en `src/python/download.py`.
 - [x] Integridad del fichero descargado verificada.
+- [x] Modelo de grafo dirigido y ponderado definido.
+- [x] Posiciones identificadas mediante EPD.
+- [x] Transposiciones y comportamiento frente a un árbol estudiados.
+- [x] Profundidad de análisis limitada a 12 medios movimientos (`MAX_PLY`).
+- [x] Grafo de prueba creado con nodos y aristas ficticios.
+- [x] Resultados esperados calculados manualmente.
+- [x] Recorrido BFS simulado y documentado.
