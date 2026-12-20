@@ -1,4 +1,4 @@
-# Proyecto de análisis de grafos de ajedrez
+﻿# Proyecto de análisis de grafos de ajedrez
 
 ## 1. Descripción
 
@@ -92,7 +92,7 @@ python src/python/graficosEstadisticos.py
 
 ## 8. Integración con C++
 
-El programa en C++ carga los archivos CSV generados por Python y realiza análisis adicionales del grafo, como grados de entrada y salida, búsqueda en anchura (BFS) y detección de ciclos.
+El programa en C++ carga los archivos CSV generados por Python y realiza análisis adicionales del grafo, como el cálculo de grados de entrada y salida, la búsqueda en anchura (BFS) y la detección de ciclos.
 
 ## 9. Conclusión
 
