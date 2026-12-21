@@ -21,7 +21,7 @@ Fichero de partidas puntuables de Lichess de enero de 2013 (`lichess_db_standard
 - **Aristas:** jugadas (en notación SAN) que llevan de una posición a otra.
 - **Peso:** número de partidas que realizan esa jugada desde esa posición. Cada arista guarda además cuántas de esas partidas ganaron blancas, cuántas acabaron en tablas y cuántas ganaron negras. Una partida que repite posiciones cuenta una sola vez en cada arista.
 - **Profundidad:** las 12 primeras medias jugadas de cada partida.
-- **Franjas de ELO** (media de los dos jugadores): `bajo` < 1500, `medio` 1500–1999, `alto` ≥ 2000. Se genera un grafo por franja más el grafo `total`.
+- **Franjas de ELO** (media de los dos jugadores), definidas por los terciles del dataset para que cada una tenga un tercio de las partidas: `bajo` < 1518, `medio` 1518–1672, `alto` ≥ 1673. Se genera un grafo por franja más el grafo `total`.
 
 ## 4. Estructura del proyecto
 

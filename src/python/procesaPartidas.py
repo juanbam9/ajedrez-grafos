@@ -6,9 +6,9 @@ partida valida y genera los ficheros que carga el programa en C++:
 
   data/processed/nodes.csv          id,ply,epd,secuencia   (comun a todos)
   data/processed/edges_total.csv    origen,destino,san,partidas,blancas,tablas,negras
-  data/processed/edges_bajo.csv     media de ELO < 1500
-  data/processed/edges_medio.csv    media de ELO entre 1500 y 1999
-  data/processed/edges_alto.csv     media de ELO >= 2000
+  data/processed/edges_bajo.csv     media de ELO < 1518      (primer tercio)
+  data/processed/edges_medio.csv    media de ELO 1518 - 1672 (segundo tercio)
+  data/processed/edges_alto.csv     media de ELO >= 1673     (tercer tercio)
   data/processed/resumen.txt        estadisticas del procesamiento
 
 Uso:
@@ -41,6 +41,13 @@ SALIDA = RAIZ / "data" / "processed"
 FRANJAS = ["total", "bajo", "medio", "alto"]
 
 RESULTADOS_VALIDOS = ["1-0", "0-1", "1/2-1/2"]
+
+# Cortes de las franjas de ELO: terciles de la media de ELO de las 121.114
+# partidas validas (1517.5 y 1673). Asi cada franja tiene un tercio de las
+# partidas y la comparacion entre ellas es justa. Con cortes fijos en 1500 y
+# 2000, la franja alta solo tenia 1.812 partidas (1,5 %).
+CORTE_BAJO = 1518   # media < 1518          -> bajo
+CORTE_ALTO = 1673   # 1518 <= media < 1673  -> medio; media >= 1673 -> alto
 
 
 def leer_argumentos():
@@ -142,9 +149,9 @@ def franja_elo(partida):
         + int(partida.headers["BlackElo"])
     ) / 2
 
-    if media < 1500:
+    if media < CORTE_BAJO:
         return "bajo"
-    if media < 2000:
+    if media < CORTE_ALTO:
         return "medio"
     return "alto"
 

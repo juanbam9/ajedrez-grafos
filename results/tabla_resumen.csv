@@ -1,0 +1,5 @@
+franja,partidas_desde_inicio,nodos,aristas,transposiciones,pct_transposiciones,nodos_ultimo_nivel,ciclos,atajos
+total,121114,436169,469418,29091,6.67,93491,20,288
+bajo,40397,200092,210141,9057,4.53,36289,8,113
+medio,40322,174922,186139,10099,5.77,34350,5,33
+alto,40395,141200,152977,10502,7.44,29663,5,47

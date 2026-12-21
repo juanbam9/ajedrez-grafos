@@ -1,0 +1,40 @@
+Nodos:   436169
+Aristas: 152977
+Transposiciones (grado de entrada > 1): 10502
+Top 10 por grado de salida:
+  nodo 25 | grado 23 | "e4 e5"
+  nodo 141 | grado 23 | "e4 c5"
+  nodo 14 | grado 21 | "d4 d5"
+  nodo 1 | grado 19 | "e4"
+  nodo 2 | grado 19 | "e4 e6"
+  nodo 13 | grado 19 | "d4"
+  nodo 28 | grado 19 | "e4 e5 Nf3 Nc6 Bc4"
+  nodo 244 | grado 19 | "d4 e6"
+  nodo 932 | grado 19 | "e3 c5"
+  nodo 0 | grado 18 | ""
+BFS por niveles:
+  nivel 0: 1 nodos, 18 aristas, 0 hojas, ramificacion 18
+  nivel 1: 18 nodos, 197 aristas, 0 hojas, ramificacion 10.9444
+  nivel 2: 197 nodos, 1074 aristas, 2 hojas, ramificacion 5.45178
+  nivel 3: 855 nodos, 2744 aristas, 3 hojas, ramificacion 3.20936
+  nivel 4: 2277 nodos, 5353 aristas, 2 hojas, ramificacion 2.3509
+  nivel 5: 4423 nodos, 8778 aristas, 3 hojas, ramificacion 1.98463
+  nivel 6: 7585 nodos, 12661 aristas, 7 hojas, ramificacion 1.66922
+  nivel 7: 11225 nodos, 16923 aristas, 20 hojas, ramificacion 1.50762
+  nivel 8: 15365 nodos, 21159 aristas, 20 hojas, ramificacion 1.37709
+  nivel 9: 19457 nodos, 24954 aristas, 30 hojas, ramificacion 1.28252
+  nivel 10: 23372 nodos, 28221 aristas, 48 hojas, ramificacion 1.20747
+  nivel 11: 26762 nodos, 30895 aristas, 39 hojas, ramificacion 1.15444
+  nivel 12: 29663 nodos, 0 aristas, 29663 hojas, ramificacion 0
+Comprobacion BFS frente a ply de Python:
+  nivel = ply: 141129
+  nivel < ply (atajos por transposicion): 47
+  nivel > ply (en el grafo total seria un ERROR): 24
+  no alcanzables desde el nodo 0: 294969
+Arcos de retroceso (ciclos): 5
+Primer ciclo encontrado:
+  nodo 85920 "e4 d5 exd5 Qxd5 Nc3 Qd7 Nf3 e6"
+  nodo 137208 "e4 d5 exd5 Qxd5 Nc3 Qd7 Nf3 e6 Ne5"
+  nodo 137209 "e4 d5 exd5 Qxd5 Nc3 Qd7 Nf3 e6 Ne5 Qd4"
+  nodo 137210 "e4 d5 exd5 Qxd5 Nc3 Qd7 Nf3 e6 Ne5 Qd4 Nf3"
+  (y vuelta al nodo 85920)

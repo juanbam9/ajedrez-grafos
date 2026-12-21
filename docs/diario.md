@@ -218,7 +218,7 @@ La profundidad está definida como un parámetro del programa (`MAX_PLY`), por l
 
 Antes de ejecutar los algoritmos sobre el dataset real, que contiene cientos de miles de nodos y cuyos resultados no se pueden comprobar manualmente, construimos un grafo de prueba de pequeño tamaño cuyos resultados conocemos de antemano. Si la implementación en C++ produce sobre este grafo los mismos resultados que el cálculo manual, tenemos una garantía razonable de que funciona correctamente.
 
-El grafo de prueba (`tests/mini_nodes.csv` y `tests/mini_edges.csv`) sigue exactamente el mismo formato que los ficheros generados por el preprocesado y representa 10 partidas ficticias con tres primeras jugadas distintas (`d4`, `Nf3` y `e4`). Consta de 9 nodos y 9 aristas y se diseñó para incluir deliberadamente los casos relevantes para nuestro análisis:
+El grafo de prueba (`test/mini_nodes.csv` y `test/mini_edges.csv`) sigue exactamente el mismo formato que los ficheros generados por el preprocesado y representa 10 partidas ficticias con tres primeras jugadas distintas (`d4`, `Nf3` y `e4`). Consta de 9 nodos y 9 aristas y se diseñó para incluir deliberadamente los casos relevantes para nuestro análisis:
 
 - Una transposición: las secuencias `d4 d5 Nf3` y `Nf3 d5 d4` conducen a la misma posición (nodo 5), que por tanto tiene grado de entrada 2.
 - Una bifurcación: tras `e4`, el nodo 6 tiene dos continuaciones (`e5` y `c5`).
@@ -228,9 +228,182 @@ El grafo de prueba (`tests/mini_nodes.csv` y `tests/mini_edges.csv`) sigue exact
 
 Calculamos a mano los resultados esperados, simulando paso a paso el recorrido en anchura (BFS) desde el nodo 0 con la ayuda de una tabla del estado de la cola:
 
+| Propiedad | Resultado esperado |
+|---|---|
+| Número de nodos y aristas | 9 nodos, 9 aristas |
+| Nodos por nivel (BFS desde el nodo 0) | Nivel 0: 1 · Nivel 1: 3 · Nivel 2: 4 · Nivel 3: 1 |
+| Aristas que salen de cada nivel | 3, 4, 2 y 0 |
+| Ramificación media por nivel | 3; 1,33; 0,5 y 0 |
+| Hojas por nivel | 0, 0, 2 y 1 |
+| Nodo con más alternativas | Nodo 0 (grado de salida 3) |
+| Transposiciones (grado de entrada > 1) | 1 (nodo 5) |
+| Ciclos | Ninguno: el grafo es un DAG |
+
 La simulación del BFS pone de manifiesto un aspecto fundamental del recorrido de grafos frente al de árboles: el nodo 5 se descubre dos veces (desde el nodo 3 y desde el nodo 4), pero gracias al control de nodos visitados solo se introduce en la cola la primera vez. Esto garantiza que cada nodo se procese una única vez y que el coste del recorrido sea $O(|V| + |E|)$.
 
-Además, el nivel BFS de cada nodo corresponde a la distancia mínima desde la posición inicial. En los datos reales, una misma posición puede alcanzarse a distintas profundidades (por ejemplo, la secuencia `Nf3 Nf6 Ng1 Ng8` vuelve a la posición inicial tras cuatro medias jugadas), por lo que utilizaremos la coincidencia entre el nivel BFS calculado en C++ y la profundidad mínima (`ply`) calculada en Python como comprobación cruzada entre ambas fases del proyecto.
+Además, el nivel BFS de cada nodo corresponde a la distancia mínima desde la posición inicial, lo que permite compararlo con la profundidad mínima (`ply`) calculada en Python como comprobación cruzada entre ambas fases del proyecto. Inicialmente esperábamos que ambos valores coincidieran siempre; los datos reales mostraron que no es así (ver apartado 6.2).
+
+## 5. Implementación en C++
+
+### 5.1. Representación del grafo: listas de adyacencia
+
+El grafo se implementa en `src/cpp/grafo.h` y `src/cpp/grafo.cpp` con **listas de adyacencia**:
+
+```cpp
+struct Arista { int destino; std::string san; long partidas, blancas, tablas, negras; };
+struct Nodo   { int ply; std::string secuencia; };
+
+class Grafo {
+public:
+    std::vector<Nodo> nodos;                     // nodos[i] = datos del nodo i
+    std::vector<std::vector<Arista>> ady;        // ady[i] = aristas que salen de i
+    std::vector<int> gradoEntrada;               // nº de aristas que llegan a i
+    ...
+};
+```
+
+**Decisión: lista de adyacencia y no matriz.** El grafo real tiene 436.169 nodos. Una matriz de adyacencia necesitaría 436.169² ≈ 1,9 · 10¹¹ casillas, unos 190 GB aunque cada casilla ocupara un solo byte. Además, el grafo es muy **disperso**: tiene 469.418 aristas, apenas 1,08 por nodo, muy lejos de |V|². En este caso, como se vio en teoría, la lista de adyacencia es la representación adecuada: ocupa O(|V| + |E|) y permite recorridos en O(|V| + |E|).
+
+**Decisiones de diseño de las estructuras:**
+
+- **La arista no guarda su origen**, porque el índice de la lista en la que está (`ady[i]`) ya lo indica.
+- **El nodo no guarda el EPD.** El EPD solo sirve en el preprocesado para detectar posiciones repetidas. En C++ los nodos se identifican por un entero y ningún algoritmo necesita saber qué piezas hay en el tablero. Así se ahorra memoria (unos 60 caracteres por nodo), y si alguna vez hace falta, el EPD está en `nodes.csv`.
+- **Grado de entrada precalculado.** La lista de adyacencia tiene el inconveniente de que obtener las aristas entrantes de un nodo es costoso. Como solo necesitamos *contarlas* (para las transposiciones), se guarda un vector `gradoEntrada` que se incrementa al leer cada arista.
+- **Los nodos se cargan antes que las aristas**, porque hasta conocer el número de nodos no se pueden dimensionar `ady` y `gradoEntrada`, y cada arista se guarda en `ady[origen]` e incrementa `gradoEntrada[destino]`.
+
+### 5.2. Lectura de los CSV y compilación
+
+Los ficheros se leen línea a línea con `ifstream` y `getline`, y cada línea se divide por comas con un `stringstream`. Los números se convierten con `stoi` (enteros) y `stol` (contadores). Por eso el formato acordado con el preprocesado exige que **ningún campo contenga comas ni comillas**.
+
+El programa recibe los ficheros por línea de comandos (`argc`/`argv`), de modo que el mismo ejecutable sirve para el grafo de prueba y para los grafos reales sin tocar el código:
+
+```bash
+./bin/grafo <nodes.csv> <edges.csv> [etiqueta]
+```
+
+La etiqueta da nombre a los ficheros de resultados (`results/bfs_<etiqueta>.csv`, `results/grados_<etiqueta>.csv`). La compilación está automatizada en el `makefile` (`g++ -std=c++17 -O2 -Wall`): basta con ejecutar `make`.
+
+### 5.3. Grados y transposiciones
+
+`analizarGrados` calcula para cada nodo:
+
+- **Grado de salida:** número de jugadas distintas que se han jugado desde esa posición. Mide la **ramificación** real.
+- **Grado de entrada:** número de aristas que llegan a la posición. Si es mayor que 1, se llega a esa posición por varios caminos: es una **transposición**.
+- **Partidas:** suma de los pesos de las aristas de salida. Mide la **popularidad** de la posición.
+
+Escribe un CSV con una fila por nodo y muestra el número de transposiciones y el top 10 de posiciones por grado de salida. Para el top 10 se usa `stable_sort` en lugar de `sort`: `sort` no garantiza el orden de los empates, que podría variar entre compiladores, y el enunciado exige resultados reproducibles. Con `stable_sort`, los empates quedan ordenados por id.
+
+**Matiz sobre las transposiciones:** la medida "grado de entrada > 1" incluye también las posiciones a las que se *vuelve* mediante un ciclo (por ejemplo, con `Nf3 Nf6 Ng1 Ng8`), no solo las alcanzadas por dos órdenes de jugadas distintos. Lo comprobamos con el grafo de prueba con ciclo (apartado 5.6). Como el DFS cuenta los ciclos, podemos valorar cuánto afectan al recuento.
+
+### 5.4. BFS por niveles
+
+`bfsNiveles` es la traducción a C++ del algoritmo de teoría, con una cola (`std::queue`). En lugar de un vector de booleanos `visitado`, se usa un vector `nivel` inicializado a −1: `nivel[u] == -1` significa "no visitado", y al visitar un nodo se guarda directamente su nivel (`nivel[v] + 1`). Un solo vector hace las dos funciones.
+
+Para cada nivel se calcula el número de nodos, el número de aristas que salen de ellos, el número de **hojas** (nodos sin continuación) y la **ramificación media** (aristas / nodos).
+
+**Decisión: contar las hojas.** Un nodo puede no tener continuación por dos motivos muy distintos: porque la partida terminó de verdad o porque nosotros cortamos el recorrido en `MAX_PLY = 12`. En el último nivel todos los nodos son hojas por construcción, así que su ramificación (0) es un efecto del corte y no una propiedad del ajedrez. Ese nivel se excluye del análisis de ramificación.
+
+Coste: O(|V| + |E|).
+
+### 5.5. DFS con colores: detección de ciclos
+
+`detectarCiclos` implementa la detección de ciclos en grafos dirigidos vista en teoría, con tres estados por nodo: 0 (blanco, no visitado), 1 (gris, en proceso) y 2 (negro, terminado). Una arista hacia un nodo gris es un **arco de retroceso** y, por tanto, indica un ciclo. Hacen falta tres estados y no dos porque a un nodo negro se puede volver a llegar sin que haya ciclo: es lo que ocurre en una transposición.
+
+Respecto a la versión de clase, hicimos dos cambios:
+
+1. **No se para en el primer ciclo:** cuenta todos los arcos de retroceso, para saber no solo *si* hay ciclos sino *cuántos*.
+2. **Guarda el padre de cada nodo** para reconstruir el primer ciclo encontrado (subiendo por los padres desde `v` hasta `u`) y mostrarlo como secuencia de jugadas.
+
+Si no hay arcos de retroceso, el grafo es un **DAG**.
+
+### 5.6. Validación de cada algoritmo
+
+Cada algoritmo se validó con el grafo de prueba antes de usarlo con los datos reales, comparando su salida con los resultados calculados a mano:
+
+| Algoritmo | Resultado esperado | Resultado del programa |
+|---|---|---|
+| Lectura | 9 nodos, 9 aristas | ✔ |
+| Grados | 1 transposición (nodo 5); nodo 0 con grado de salida 3 | ✔ |
+| BFS | 1, 3, 4 y 1 nodos por nivel; ramificación 3; 1,33; 0,5 y 0; hojas 0, 0, 2 y 1 | ✔ |
+| DFS | 0 arcos de retroceso: es un DAG | ✔ |
+
+Durante la validación del BFS detectamos dos errores que compilaban sin avisos: comprobar `nivel[u] != 1` en lugar de `nivel[u] == -1`, y escribir `nivel[v]++` (que modifica el nivel de `v` y devuelve el valor antiguo) en lugar de `nivel[v] + 1`. También nos ocurrió que el ejecutable no se había recompilado tras corregir el código. El grafo de prueba permitió detectar los tres problemas de inmediato.
+
+Para el DFS no basta con probar un grafo sin ciclos, porque un programa que respondiera siempre "es un DAG" también pasaría la prueba. Por eso creamos `test/mini_edges_ciclo.csv`: el mismo grafo con una arista artificial del nodo 7 al nodo 6. El programa detecta **1 arco de retroceso** y reconstruye el ciclo **6 → 7 → 6**. Esta prueba también mostró el matiz de las transposiciones del apartado 5.3: el nodo 6 pasa a tener grado de entrada 2 y se cuenta como transposición.
+
+Las dos pruebas están automatizadas en `ejecutar_pruebas.py`.
+
+## 6. Integración del preprocesado
+
+### 6.1. Revisión del pull request
+
+La primera versión del preprocesado (`procesaPartidas.py`), junto con scripts de validación, estadísticas, gráficas y pruebas automáticas, llegó mediante un pull request de Pedro. Antes de integrarlo lo revisamos. La base era correcta: identificación de nodos por EPD, nodo 0 como posición inicial, profundidad mínima con su secuencia y formato compatible con el C++. Además incluía una buena decisión propia: **cada arista se cuenta una sola vez por partida**, de modo que una partida que repite posiciones no infla los pesos.
+
+La revisión detectó varios problemas, que se corrigieron con ayuda de la IA antes de integrarlo:
+
+| Problema | Corrección | Motivo |
+|---|---|---|
+| Solo se generaba un fichero de aristas, sin franjas de ELO | Se generan `edges_total.csv`, `edges_bajo.csv`, `edges_medio.csv` y `edges_alto.csv` con un `nodes.csv` común | Sin franjas no se puede responder a la pregunta sobre el nivel ni comparar el mismo algoritmo sobre distintos datasets |
+| El orden de las aristas cambiaba entre ejecuciones | Las aristas se escriben ordenadas por `(origen, destino, san)` | Python recorre los `set` de cadenas en un orden que cambia en cada ejecución. Lo comprobamos: dos ejecuciones producían ficheros distintos. El orden afecta al recorrido del BFS y del DFS, y los resultados deben ser reproducibles |
+| Se subieron a Git 57 MB de CSV generados | Se reescribieron sus commits sin esos ficheros, manteniendo su autoría | Los datos se regeneran con el script, y en el historial ocuparían espacio para siempre |
+| Varios scripts de Python implementaban algoritmos de grafos (BFS, grados, transposiciones) | Se eliminaron; esas cifras las calcula el C++ | El enunciado exige que el núcleo de los algoritmos esté en C++ |
+| Parámetros fijos y descartes sin detallar | Parámetros `--max-ply` y `--max-games`, descartes por motivo y fichero `resumen.txt` | Flexibilidad y trazabilidad del filtrado |
+| La validación no comprobaba el formato que espera el C++ | `validarCSV.py` comprueba las 4 franjas, el nodo 0, la ausencia de comas y comillas, el orden y el número de partidas | Detectar errores antes de llegar al C++ |
+
+### 6.2. Comprobación cruzada entre Python y C++: nivel BFS ≤ ply
+
+En el apartado 4 planteamos que el nivel BFS de cada nodo debía **coincidir** con su profundidad mínima (`ply`) calculada en Python. **Ese planteamiento era incorrecto.** La primera ejecución con los datos reales encontró 288 nodos en los que no coincidían.
+
+La explicación es que ambos valores miden cosas distintas:
+
+- **Python** calcula la profundidad mínima **dentro de las partidas reales**.
+- **El BFS** calcula la distancia mínima **en el grafo**, y un camino del grafo puede combinar trozos de partidas distintas.
+
+Por ejemplo, en `d4 c6 c4 c5` las negras llevan el peón a c5 en dos jugadas, mientras que otra partida llega a esa misma posición antes jugando `c5` directamente. El BFS "salta" por ese atajo y alcanza las posiciones posteriores antes que cualquier partida real. En los 288 casos, el nivel BFS era **menor** que el ply en exactamente **2 o 4** medias jugadas: siempre un número par, porque en la posición tiene que tocar mover al mismo bando.
+
+Por tanto, la propiedad correcta es **nivel BFS ≤ ply**. Un nivel mayor que el ply sí indicaría un error. El programa clasifica ahora los nodos en: nivel = ply, **atajos por transposición** (nivel < ply), errores (nivel > ply) y no alcanzables. Los atajos dejan de ser un error y pasan a ser un **resultado**: posiciones a las que una partida llegó "perdiendo tiempos".
+
+Esta comprobación solo tiene sentido en el grafo total: en el grafo de una franja faltan partidas y los caminos pueden ser más largos.
+
+## 7. Ejecución con los datos reales
+
+### 7.1. Preprocesado
+
+```bash
+python src/python/procesaPartidas.py
+python src/python/validarCSV.py
+```
+
+| Concepto | Valor |
+|---|---|
+| Partidas leídas | 121.332 |
+| Descartadas (ELO desconocido) | 218 |
+| Descartadas por otros motivos (errores, resultado no válido, sin jugadas) | 0 |
+| **Partidas válidas** | **121.114** |
+| Resultados (blancas / tablas / negras) | 62.009 / 3.966 / 55.139 |
+| Nodos (posiciones distintas) | 436.169 |
+| Aristas del grafo total | 469.418 |
+
+Todas las comprobaciones de `validarCSV.py` se superaron. En particular, de las aristas que salen del nodo 0 salen exactamente 121.114 partidas en el grafo total y en cada franja: ninguna partida vuelve a la posición inicial en sus 12 primeras medias jugadas.
+
+### 7.2. Problema detectado: franjas de ELO desequilibradas
+
+Con los cortes iniciales (< 1500, 1500–1999 y ≥ 2000) las franjas quedaron muy desequilibradas:
+
+| Franja | Partidas | % | Nodos | Aristas |
+|---|---|---|---|---|
+| bajo (< 1500) | 35.871 | 29,6 % | 181.901 | 190.666 |
+| medio (1500–1999) | 83.431 | 68,9 % | 293.636 | 317.271 |
+| alto (≥ 2000) | 1.812 | 1,5 % | 8.651 | 9.141 |
+
+En enero de 2013 muy pocos jugadores de Lichess superaban los 2000 puntos. Esto invalidaba la comparación entre franjas, por dos motivos:
+
+1. El número de posiciones distintas crece con el número de partidas, así que la franja alta parecería menos variada simplemente por tener 46 veces menos partidas que la media, no por cómo juegan sus jugadores.
+2. Con 1.812 partidas los resultados de la franja alta serían poco fiables.
+
+**Decisión:** definir las franjas por **terciles** del ELO medio de la partida, de modo que cada una contenga aproximadamente un tercio de las partidas (unas 40.000). Las franjas pasan a significar "el tercio de partidas de menor nivel, el intermedio y el de mayor nivel *de este dataset*", y la comparación entre ellas es justa.
+
+[Completar con los cortes calculados y la nueva tabla de partidas por franja]
 
 ## Estado del proyecto
 
@@ -252,3 +425,19 @@ Además, el nivel BFS de cada nodo corresponde a la distancia mínima desde la p
 - [x] Grafo de prueba creado con nodos y aristas ficticios.
 - [x] Resultados esperados calculados manualmente.
 - [x] Recorrido BFS simulado y documentado.
+- [x] Grafo en C++ con listas de adyacencia y lectura de CSV.
+- [x] Compilación con `makefile`.
+- [x] Grados de entrada y salida, y transposiciones.
+- [x] BFS por niveles con hojas y ramificación media.
+- [x] DFS con colores para detectar ciclos, validado con un grafo con ciclo.
+- [x] Pruebas automáticas (`ejecutar_pruebas.py`).
+- [x] Pull request revisado, corregido e integrado.
+- [x] Comprobación cruzada corregida (nivel BFS ≤ ply).
+- [x] Preprocesado ejecutado y validado con los datos reales (121.114 partidas).
+- [ ] Franjas de ELO por terciles.
+- [ ] Ejecución del C++ sobre las cuatro franjas.
+- [ ] Gráficas de resultados (`graficasResultados.py`).
+- [ ] Conclusiones.
+- [ ] Memoria en PDF.
+- [ ] Prueba de reproducibilidad desde un clon limpio.
+- [ ] Entrega.
