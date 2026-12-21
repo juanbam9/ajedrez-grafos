@@ -50,8 +50,6 @@ Pedro entregó la primera versión del preprocesado mediante un pull request. La
 - se habían subido 57 MB de datos generados;
 - había algoritmos de grafos implementados en Python.
 
-**Aquí la IA hizo el trabajo directamente**, por falta de tiempo y a petición nuestra: corrigió el preprocesado, la validación, el informe estadístico, el README y la comprobación cruzada del `main.cpp`. Además reescribió los commits de Pedro sin los datos, manteniendo su autoría. Antes de entregarlo lo probó con un PGN sintético que incluía todos los casos límite y ensayó la integración en un clon limpio del repositorio. Nosotros aplicamos los cambios, comprobamos que compilaba y pasaba las pruebas, y la IA verificó el resultado final en GitHub (detectó que se habían subido por error ficheros temporales, uno de 42 MB, y los quitamos).
-
 **Error de la IA corregido gracias a los datos.** La IA había afirmado que el nivel BFS de cada nodo debía coincidir con el `ply` calculado en Python. Los datos reales mostraron 288 nodos en los que no coincidía. Al analizarlo, la IA reconoció el error: el BFS puede combinar trozos de partidas distintas, así que la propiedad correcta es nivel ≤ ply. Comprobamos en los datos que en los 288 casos la diferencia era de 2 o 4 medias jugadas. Lo que parecía un fallo se convirtió en un resultado: posiciones alcanzadas "perdiendo tiempos".
 
 ## 21/12: experimentos y documentación

@@ -35,7 +35,9 @@ ajedrez-grafos/
 │   ├── informeEstadistico.py       informe general del grafo total
 │   ├── movimientosFrecuentes.py    jugadas más frecuentes
 │   ├── porcentajesTransiciones.py  resultados de las jugadas más frecuentes
-│   └── graficosEstadisticos.py     gráficas en results/graficos/
+│   ├── graficosEstadisticos.py     gráficas en results/graficos/
+│   ├── graficasResultados.py       gráficas de los experimentos y tabla resumen
+│   └── visualizarGrafo.py          subgrafo de aperturas (imagen e interactivo)
 ├── src/cpp/
 │   ├── grafo.h / grafo.cpp         grafo con listas de adyacencia y lectura de CSV
 │   ├── algoritmos.h / .cpp         grados, BFS por niveles, DFS con colores
@@ -92,6 +94,8 @@ python src/python/informeEstadistico.py
 python src/python/movimientosFrecuentes.py
 python src/python/porcentajesTransiciones.py
 python src/python/graficosEstadisticos.py
+python src/python/graficasResultados.py
+python src/python/visualizarGrafo.py
 ```
 
 El programa en C++ recibe el fichero de nodos, el de aristas y una etiqueta. Escribe `results/grados_<etiqueta>.csv` y `results/bfs_<etiqueta>.csv` y muestra por pantalla las transposiciones, el BFS por niveles, la comprobación frente al `ply` de Python y los ciclos.
