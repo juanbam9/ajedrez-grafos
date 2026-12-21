@@ -2,7 +2,7 @@
 title: "Análisis de aperturas de ajedrez mediante teoría de grafos"
 subtitle: "Algoritmos y Estructuras de Datos I · Actividad del tema 4: Grafos"
 author:
-  - "Juan Bautista Martínez [segundo apellido]"
+  - "Juan Bautista Martínez García"
   - "Pedro Zamora Abellán"
 date: "Grado en Ingeniería Informática · Universidad de Murcia · Curso 2026/27 · Diciembre de 2026"
 ---
@@ -272,7 +272,22 @@ El grafo completo no se puede representar, así que dibujamos su "esqueleto": la
 
 El dibujo muestra cómo se concentran las partidas en unas pocas líneas: `1.e4` y `1.d4` acumulan casi todo el flujo, y `1.e4 e5 2.Nf3 Nc6` es la línea principal. Los colores resumen los resultados del apartado 9.5: la Defensa Siciliana (`1...c5`) favorece a las negras, igual que la primera jugada `1.e3`, mientras que la Defensa Escandinava (`1.e4 d5 2.exd5 Qxd5`) es la línea más favorable a las blancas.
 
-Con este umbral no aparece ninguna transposición: las transposiciones frecuentes se producen más adelante. El repositorio incluye además una versión interactiva (`results/graficos/grafo_interactivo.html`) con las jugadas de al menos 1.000 partidas hasta la sexta media jugada, en la que pueden explorarse las secuencias y los resultados de cada posición y donde las transposiciones aparecen destacadas.
+Este dibujo parece un árbol, pero es un efecto del filtro: en una transposición, uno de los caminos suele ser mucho más jugado que el otro, y el camino minoritario no supera el umbral de 2.000 partidas. Para mostrar la estructura de grafo, la siguiente figura selecciona las seis transposiciones más jugadas (posiciones a las que se llega por al menos dos caminos de 100 partidas o más) y dibuja todos los caminos que llevan a ellas:
+
+![Las seis transposiciones más jugadas y todos sus caminos](../results/graficos/7_transposiciones.png)
+
+Cada transposición forma un "rombo": dos caminos que se separan desde una misma posición y se vuelven a juntar, algo que un árbol no puede representar. Todas son transposiciones clásicas de la teoría:
+
+| Posición | Caminos | Partidas |
+|---|---|---|
+| `1.e4 e5 2.Nf3 Nc6` | `1.e4 e5 2.Nf3 Nc6` y `1.e4 Nc6 2.Nf3 e5` | 11.374 |
+| `1.e4 e5 2.Nf3 d6` (Defensa Philidor) | `1.e4 e5 2.Nf3 d6` y `1.e4 d6 2.Nf3 e5` | 4.452 |
+| `1.e4 e5 2.Nf3 Nc6 3.Bc4` (Apertura Italiana) | `… 2.Nf3 Nc6 3.Bc4` y `… 2.Bc4 Nc6 3.Nf3` | 4.135 |
+| `1.e4 e6 2.d4` (Defensa Francesa) | `1.e4 e6 2.d4` y `1.d4 e6 2.e4` | 3.701 |
+| `1.d4 d5 2.Nf3` | `1.d4 d5 2.Nf3` y `1.Nf3 d5 2.d4` | 2.798 |
+| `1.d4 d5 2.e3` | `1.d4 d5 2.e3` y `1.e3 d5 2.d4` | 2.198 |
+
+La quinta es precisamente la transposición que utilizamos en el grafo de prueba (apartado 7.1), que en los datos reales reúne 2.798 partidas. El repositorio incluye además una versión interactiva (`results/graficos/grafo_interactivo.html`) con las jugadas de al menos 1.000 partidas hasta la sexta media jugada, en la que pueden explorarse las secuencias y los resultados de cada posición.
 
 ### 9.7. Ciclos
 
@@ -289,7 +304,7 @@ El grafo total contiene solo **20 arcos de retroceso** entre 469.418 aristas, to
    - **líneas compartidas más largas**: la ramificación se cruza a partir de la quinta media jugada;
    - **más jugadas "de teoría"** (`1.d4`, `1.c4`, `1.Nf3`) y menos jugadas pasivas (`1.e3`);
    - más tablas y menos ventaja de las blancas.
-5. **Modelo.** Que haya decenas de miles de transposiciones (29.091) confirma que el ajedrez de aperturas debe modelarse como un grafo y no como un árbol. Por otra parte, la práctica ausencia de ciclos lo convierte, a efectos prácticos, en un DAG.
+5. **Modelo.** Que haya decenas de miles de transposiciones (29.091), entre ellas líneas tan jugadas como la Italiana o la Francesa, confirma que el ajedrez de aperturas debe modelarse como un grafo y no como un árbol. Por otra parte, la práctica ausencia de ciclos lo convierte, a efectos prácticos, en un DAG.
 
 ## 11. Limitaciones y trabajo futuro
 

@@ -6,8 +6,9 @@ subgrafo de las jugadas populares: aristas jugadas en al menos UMBRAL partidas,
 hasta una profundidad maxima, y siempre conectadas con la posicion inicial.
 
 Genera en results/graficos/:
-  grafo_interactivo.html   grafo interactivo (abrir en el navegador)
-  6_subgrafo_aperturas.png imagen estatica para la memoria
+  grafo_interactivo.html     grafo interactivo (abrir en el navegador)
+  6_subgrafo_aperturas.png   imagen estatica para la memoria
+  7_transposiciones.png      las transposiciones mas jugadas, con todos sus caminos
 
 Codificacion visual:
   - tamano del nodo:  partidas que llegan a la posicion
@@ -55,6 +56,10 @@ def leer_argumentos():
                    help="partidas minimas en la imagen estatica (por defecto 2000)")
     p.add_argument("--profundidad-png", type=int, default=4,
                    help="profundidad maxima de la imagen estatica (por defecto 4)")
+    p.add_argument("--transposiciones", type=int, default=6,
+                   help="numero de transposiciones a dibujar en 7_transposiciones.png (por defecto 6)")
+    p.add_argument("--minimo-camino", type=int, default=100,
+                   help="partidas minimas de cada camino alternativo de una transposicion (por defecto 100)")
     return p.parse_args()
 
 
@@ -255,12 +260,128 @@ def grafo_estatico(nodos, aristas, args):
     print(f"Imagen estatica: {len(incluidos)} nodos, {len(elegidas)} aristas -> {salida}")
 
 
+# --------------------------------------------------
+# TRANSPOSICIONES (matplotlib)
+# --------------------------------------------------
+
+def caminos_hasta(nodo, aristas_por_destino, nodos, minimo):
+    """Todos los caminos desde la posicion inicial hasta "nodo" que avanzan una
+    media jugada en cada paso y cuyas aristas tienen al menos "minimo" partidas."""
+    if nodo == 0:
+        return [[]]
+    caminos = []
+    for a in aristas_por_destino[nodo]:
+        if a["partidas"] >= minimo and nodos[a["origen"]]["ply"] == nodos[nodo]["ply"] - 1:
+            for c in caminos_hasta(a["origen"], aristas_por_destino, nodos, minimo):
+                caminos.append(c + [a])
+    return caminos
+
+
+def grafo_transposiciones(nodos, aristas, args):
+    aristas_por_destino = defaultdict(list)
+    for a in aristas:
+        aristas_por_destino[a["destino"]].append(a)
+
+    # Transposiciones "de verdad": al menos dos aristas de entrada desde la capa
+    # anterior con un minimo de partidas cada una. Se eligen las mas jugadas.
+    candidatas = []
+    for n, entrantes in aristas_por_destino.items():
+        buenas = [a for a in entrantes if a["partidas"] >= args.minimo_camino
+                  and nodos[a["origen"]]["ply"] == nodos[n]["ply"] - 1]
+        if len(buenas) >= 2:
+            candidatas.append((sum(a["partidas"] for a in entrantes), n))
+    candidatas.sort(reverse=True)
+    elegidas_t = [n for _, n in candidatas[:args.transposiciones]]
+    if not elegidas_t:
+        print("No hay transposiciones con ese minimo de partidas.")
+        return
+
+    incluidas = {}
+    for t in elegidas_t:
+        for camino in caminos_hasta(t, aristas_por_destino, nodos, args.minimo_camino):
+            for a in camino:
+                incluidas[(a["origen"], a["destino"])] = a
+    elegidas = list(incluidas.values())
+    incluidos = {0} | {a["destino"] for a in elegidas}
+    llegan, entradas = estadisticas_nodos(incluidos, elegidas, aristas)
+
+    # Capas por profundidad; orden dentro de cada capa por la media de los padres
+    padres = defaultdict(list)
+    for a in elegidas:
+        padres[a["destino"]].append(a["origen"])
+    capas = defaultdict(list)
+    for n in incluidos:
+        capas[nodos[n]["ply"]].append(n)
+    y = {0: 0.0}
+    for ply in sorted(capas)[1:]:
+        capa = capas[ply]
+        capa.sort(key=lambda n: (sum(y[p] for p in padres[n]) / len(padres[n]), n))
+        for i, n in enumerate(capa):
+            y[n] = i - (len(capa) - 1) / 2
+    escala = max(len(c) for c in capas.values())
+    pos = {n: (nodos[n]["ply"], y[n] * 10 / escala) for n in incluidos}
+
+    fig, ax = plt.subplots(figsize=(15, 9))
+    max_arista = max(a["partidas"] for a in elegidas)
+    for a in elegidas:
+        (x0, y0), (x1, y1) = pos[a["origen"]], pos[a["destino"]]
+        llega_a_transposicion = a["destino"] in elegidas_t
+        ax.annotate("", xy=(x1, y1), xytext=(x0, y0),
+                    arrowprops=dict(arrowstyle="-|>", shrinkA=9, shrinkB=9,
+                                    color="#191919" if llega_a_transposicion else "#9c9c9c",
+                                    lw=0.8 + 5 * math.sqrt(a["partidas"] / max_arista)))
+        xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
+        ax.text(xm, ym, a["san"], fontsize=7, color="#666666", ha="center", va="center",
+                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"), zorder=2)
+
+    maximo = max(d[0] for d in llegan.values())
+    for n in incluidos:
+        partidas, b = llegan[n][0], llegan[n][1]
+        es_t = n in elegidas_t
+        ax.scatter(*pos[n], s=60 + 1400 * math.sqrt(partidas / maximo),
+                   color=color_hex(100 * b / partidas),
+                   edgecolors="#191919" if es_t else "white",
+                   linewidths=3 if es_t else 1.5, zorder=3)
+        if es_t:
+            ax.annotate(f"{nodos[n]['secuencia']}\n({entradas[n]} caminos, {partidas} partidas)",
+                        pos[n], xytext=(12, 0), textcoords="offset points", ha="left",
+                        va="center", fontsize=8, color="#191919", zorder=4)
+        elif n == 0:
+            ax.annotate("Inicio", pos[n], xytext=(0, -16), textcoords="offset points",
+                        ha="center", va="top", fontsize=8, zorder=4)
+
+    ax.set_xticks(sorted(capas))
+    ax.set_xlabel("Medias jugadas desde la posicion inicial")
+    ax.set_yticks([])
+    ax.set_xlim(-0.3, max(capas) + 1.6)
+    for lado in ["top", "right", "left"]:
+        ax.spines[lado].set_visible(False)
+    ax.set_title(f"Las {len(elegidas_t)} transposiciones mas jugadas y todos sus caminos "
+                 f"(cada camino con al menos {args.minimo_camino} partidas)",
+                 fontsize=13, fontweight="bold")
+    barra = fig.colorbar(plt.cm.ScalarMappable(norm=NORMA, cmap=ESCALA), ax=ax,
+                         fraction=0.025, pad=0.01)
+    barra.set_label("% de victorias de las blancas")
+    ax.text(0.0, -0.08, "Borde negro: transposicion (varios caminos llegan a la misma posicion) · "
+            "Flechas negras: jugadas que llegan a ella · Etiqueta de cada flecha: la jugada",
+            transform=ax.transAxes, fontsize=9, color="#666666")
+
+    salida = GRAFICOS / "7_transposiciones.png"
+    fig.savefig(salida, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Transposiciones: {len(elegidas_t)} posiciones, {len(incluidos)} nodos, "
+          f"{len(elegidas)} aristas -> {salida}")
+    for n in elegidas_t:
+        print(f"  {nodos[n]['secuencia']}: {entradas[n]} caminos, {llegan[n][0]} partidas")
+
+
 def main():
     args = leer_argumentos()
     GRAFICOS.mkdir(parents=True, exist_ok=True)
     nodos, aristas = leer_datos(args.franja)
     grafo_interactivo(nodos, aristas, args)
     grafo_estatico(nodos, aristas, args)
+    grafo_transposiciones(nodos, aristas, args)
 
 
 if __name__ == "__main__":
