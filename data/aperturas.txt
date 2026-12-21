@@ -1,0 +1,11 @@
+# Aperturas conocidas: Nombre;jugadas en notacion SAN (inglesa) separadas por espacios
+Defensa Siciliana Najdorf;e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6
+Defensa Siciliana Dragon;e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6
+Apertura Espanola (Ruy Lopez);e4 e5 Nf3 Nc6 Bb5 a6
+Apertura Italiana;e4 e5 Nf3 Nc6 Bc4 Bc5
+Defensa Philidor;e4 e5 Nf3 d6
+Defensa Francesa;e4 e6 d4 d5
+Defensa Caro-Kann;e4 c6 d4 d5
+Defensa Escandinava;e4 d5 exd5 Qxd5
+Gambito de Dama;d4 d5 c4
+Defensa India de Rey;d4 Nf6 c4 g6 Nc3 Bg7

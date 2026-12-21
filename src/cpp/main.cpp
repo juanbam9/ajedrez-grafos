@@ -6,11 +6,13 @@ using namespace std;
 
 int main(int argc, char* argv[]) {
     if (argc < 3) {
-        cerr << "Uso: " << argv[0] << " <nodes.csv> <edges.csv> [etiqueta]" << endl;
+        cerr << "Uso: " << argv[0] << " <nodes.csv> <edges.csv> [etiqueta] [aperturas.txt]" << endl;
         cerr << "  etiqueta: nombre para los ficheros de results/ (por defecto \"mini\")" << endl;
+        cerr << "  aperturas.txt: aperturas para buscar su camino mas probable (opcional)" << endl;
         return 1;
     }
     string etiqueta = (argc >= 4) ? argv[3] : "mini";
+    string aperturas = (argc >= 5) ? argv[4] : "";
 
     Grafo g;
     if (!g.cargarNodos(argv[1])) return 1;
@@ -40,5 +42,6 @@ int main(int argc, char* argv[]) {
     cout << "  no alcanzables desde el nodo 0: " << inalcanzables << endl;
 
     detectarCiclos(g);
+    caminosMasProbables(g, "results/dijkstra_" + etiqueta + ".csv", aperturas);
     return 0;
 }

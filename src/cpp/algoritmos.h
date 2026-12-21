@@ -17,4 +17,13 @@ std::vector<int> bfsNiveles(const Grafo& g, int origen, const std::string& fiche
 // (ciclos) y muestra el primero encontrado. Devuelve true si el grafo es un DAG.
 bool detectarCiclos(const Grafo& g);
 
+// Dijkstra desde el nodo 0 con coste -log(p) por arista, donde p es la
+// probabilidad de la jugada desde su posicion. Calcula el camino MAS PROBABLE
+// a cada posicion y lo compara, nivel a nivel, con el algoritmo voraz que
+// elige siempre la jugada mas popular. Escribe el resultado en un CSV.
+// Si ficheroAperturas no esta vacio, muestra ademas el camino mas probable
+// hasta cada apertura de ese fichero (lineas "Nombre;jugada jugada ...").
+void caminosMasProbables(const Grafo& g, const std::string& ficheroSalida,
+                         const std::string& ficheroAperturas);
+
 #endif

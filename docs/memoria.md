@@ -31,7 +31,7 @@ date: "Grado en Ingeniería Informática · Universidad de Murcia · Curso 2026/
 
 Toda partida de ajedrez empieza en la misma posición, y en cada jugada los jugadores eligen entre varias continuaciones. Las primeras jugadas, la **apertura**, se han estudiado durante siglos, y existe una amplia "teoría" sobre qué líneas son mejores. Este trabajo estudia cómo juegan realmente las aperturas los jugadores de una plataforma en línea, y si su comportamiento cambia con el nivel.
 
-El conjunto de aperturas se presta de forma natural a ser modelado como un **grafo dirigido**: cada posición del tablero es un vértice y cada jugada es una arista que lleva de una posición a otra. Sobre este grafo, construido a partir de 121.114 partidas reales, aplicamos algoritmos vistos en la asignatura (recorrido en anchura, recorrido en profundidad con detección de ciclos y cálculo de grados) para medir la popularidad, la diversidad y la convergencia de las aperturas.
+El conjunto de aperturas se presta de forma natural a ser modelado como un **grafo dirigido**: cada posición del tablero es un vértice y cada jugada es una arista que lleva de una posición a otra. Sobre este grafo, construido a partir de 121.114 partidas reales, aplicamos algoritmos vistos en la asignatura (recorrido en anchura, recorrido en profundidad con detección de ciclos, cálculo de grados y el algoritmo de Dijkstra) para medir la popularidad, la diversidad y la convergencia de las aperturas.
 
 El proyecto no programa un jugador de ajedrez: **analiza cómo juegan las personas** a partir de sus partidas.
 
@@ -43,6 +43,8 @@ El objetivo general es estudiar la estructura del grafo de aperturas construido 
 2. **Ramificación:** ¿cuántas alternativas reales se juegan en cada posición y cómo evoluciona la variedad de posiciones según avanza la partida?
 3. **Resultados:** ¿obtienen las aperturas resultados distintos?
 4. **Nivel:** ¿cambian las aperturas, su variedad y su estructura según el nivel (ELO) de los jugadores?
+
+Además, buscamos **la secuencia de jugadas más probable** para llegar a cada posición, y comprobamos si coincide con la que se obtiene eligiendo siempre la jugada más popular.
 
 Para responder a la cuarta pregunta construimos un grafo por cada franja de nivel y les aplicamos **los mismos algoritmos**, de forma que las diferencias se deban a los datos y no al método.
 
@@ -127,7 +129,7 @@ El trabajo se divide entre dos lenguajes:
 download.py ──► procesaPartidas.py ──► nodes.csv + edges_<franja>.csv ──► validarCSV.py
                                                    │
                                                    ▼
-                                    bin/grafo (C++): grados, BFS, DFS
+                           bin/grafo (C++): grados, BFS, DFS, Dijkstra
                                                    │
                                                    ▼
                   results/ ──► graficasResultados.py, visualizarGrafo.py ──► gráficas
@@ -175,16 +177,30 @@ Decisiones de diseño:
 | Grados | Grado de salida (alternativas), grado de entrada (transposiciones), popularidad de cada posición | 1, 2 y 4 | O(\|V\| + \|E\|) + O(\|V\| log \|V\|) para el ranking |
 | BFS por niveles | Posiciones, aristas, hojas y ramificación media en cada nivel | 2 y 4 | O(\|V\| + \|E\|) |
 | DFS con colores | Arcos de retroceso (ciclos) y reconstrucción de un ciclo | Estructura del grafo | O(\|V\| + \|E\|) |
+| Dijkstra (coste −log p) | Camino más probable desde la posición inicial hasta cada posición | Popularidad de las secuencias | O((\|V\| + \|E\|) log \|V\|) |
+| Voraz | Secuencia que elige siempre la jugada más popular | Comparación con Dijkstra | O(longitud × grado) |
 
 **BFS por niveles.** Es el recorrido en anchura de teoría, con una cola. En lugar de un vector de visitados se usa un vector `nivel` inicializado a −1: un valor −1 indica que el vértice no se ha visitado, y al visitarlo se guarda su nivel (`nivel[v] + 1`). Para cada nivel se calculan los vértices, las aristas salientes, la **ramificación media** (aristas / vértices) y el número de **hojas**. Contamos las hojas porque un vértice puede no tener continuación por dos motivos distintos: que la partida terminara de verdad o que la cortáramos en la media jugada 12. En el último nivel todos los vértices son hojas por construcción, así que ese nivel se excluye del análisis de ramificación.
 
 **DFS con colores.** Es la detección de ciclos en grafos dirigidos de teoría, con tres estados: no visitado, en proceso y terminado. Una arista hacia un vértice en proceso es un arco de retroceso y cierra un ciclo. Hacen falta tres estados y no dos porque a un vértice terminado se puede volver a llegar sin que haya ciclo, que es justo lo que ocurre en una transposición. Respecto a la versión de clase, el algoritmo no se detiene en el primer ciclo, sino que cuenta todos, y guarda el padre de cada vértice para reconstruir el primer ciclo como secuencia de jugadas.
 
+**Dijkstra: caminos más probables.** La probabilidad de una jugada desde una posición es p(u → v) = partidas que realizan la jugada / partidas que salen de u, y la probabilidad de una secuencia es el producto de las probabilidades de sus jugadas. Dijkstra suma costes y busca el mínimo, así que usamos como coste de cada arista **−log p**:
+
+- −log(p₁·p₂·…·pₖ) = −log p₁ − log p₂ − … − log pₖ: el producto de probabilidades se convierte en una suma de costes.
+- Minimizar −log(probabilidad) equivale a maximizar la probabilidad.
+- Como p ≤ 1, el coste es siempre ≥ 0, que es la condición que exige Dijkstra.
+
+La implementación sigue el esquema de teoría (distancias provisionales, conjunto de escogidos, relajación `dist[v] + coste < dist[w]` y vector de padres para recuperar el camino). Para seleccionar el nodo de menor distancia usa una **cola de prioridad** en lugar de recorrer todos los vértices: con 436.169 vértices, la versión O(|V|²) requeriría del orden de 2·10¹¹ operaciones, mientras que la versión con montículo, O((|V| + |E|) log |V|), resulta prácticamente inmediata.
+
+Comparamos Dijkstra con un **algoritmo voraz** que, partiendo de la posición inicial, elige en cada paso la jugada más popular. Además, para una lista de aperturas conocidas (`data/aperturas.txt`), el programa compara la probabilidad del orden de jugadas habitual con la del camino más probable hasta la misma posición, lo que permite detectar si los jugadores llegan a ella por transposición.
+
 **Uso del programa:**
 
 ```bash
-./bin/grafo data/processed/nodes.csv data/processed/edges_alto.csv alto
+./bin/grafo data/processed/nodes.csv data/processed/edges_total.csv total data/aperturas.txt
 ```
+
+El cuarto argumento (la lista de aperturas) es opcional.
 
 ## 7. Validación
 
@@ -203,7 +219,7 @@ Como el grafo real no se puede comprobar a mano, construimos un **grafo de prueb
 | Transposiciones | 1 (vértice 5) |
 | Ciclos | 0 (es un DAG) |
 
-El programa reprodujo todos los valores. Gracias a este grafo detectamos dos errores en el BFS que compilaban sin avisos (una condición de visitado incorrecta y el uso de `nivel[v]++`, que modifica el nivel del vértice actual, en lugar de `nivel[v] + 1`). Para el DFS añadimos una variante con un ciclo artificial, porque un programa que respondiera siempre "es un DAG" pasaría la prueba sin ciclos. El programa detectó el ciclo y lo reconstruyó correctamente. Ambas pruebas están automatizadas en `ejecutar_pruebas.py`.
+El programa reprodujo todos los valores. Gracias a este grafo detectamos dos errores en el BFS que compilaban sin avisos (una condición de visitado incorrecta y el uso de `nivel[v]++`, que modifica el nivel del vértice actual, en lugar de `nivel[v] + 1`). Para el DFS añadimos una variante con un ciclo artificial, porque un programa que respondiera siempre "es un DAG" pasaría la prueba sin ciclos. El programa detectó el ciclo y lo reconstruyó correctamente. Para Dijkstra calculamos a mano que el camino más probable hasta la transposición del vértice 5 es `d4 d5 Nf3` (30 %) y no `Nf3 d5 d4` (20 %), y que el voraz (`e4 e5`) se queda sin continuación en el nivel 3. El programa obtiene exactamente esos valores. Las pruebas del grafo normal y del grafo con ciclo están automatizadas en `ejecutar_pruebas.py`.
 
 ### 7.2. Validación de los datos
 
@@ -217,7 +233,7 @@ La propiedad correcta es, por tanto, **nivel BFS ≤ ply**, y se cumple en todos
 
 ## 8. Diseño de los experimentos
 
-Aplicamos **los mismos algoritmos** (grados, BFS por niveles y DFS) a **cuatro grafos**: el total y los de las tres franjas de nivel. Las tres franjas tienen el mismo número de partidas (unas 40.400), así que sus métricas son directamente comparables. Además, en el grafo total contrastamos los resultados de dos algoritmos distintos (la profundidad calculada al recorrer las partidas en Python y el BFS en C++).
+Aplicamos **los mismos algoritmos** (grados, BFS por niveles y DFS) a **cuatro grafos**: el total y los de las tres franjas de nivel. Las tres franjas tienen el mismo número de partidas (unas 40.400), así que sus métricas son directamente comparables. Además, en el grafo total contrastamos los resultados de dos algoritmos distintos en dos ocasiones: la profundidad calculada al recorrer las partidas en Python frente al BFS en C++, y el algoritmo voraz frente a Dijkstra.
 
 ## 9. Resultados
 
@@ -289,7 +305,48 @@ Cada transposición forma un "rombo": dos caminos que se separan desde una misma
 
 La quinta es precisamente la transposición que utilizamos en el grafo de prueba (apartado 7.1), que en los datos reales reúne 2.798 partidas. El repositorio incluye además una versión interactiva (`results/graficos/grafo_interactivo.html`) con las jugadas de al menos 1.000 partidas hasta la sexta media jugada, en la que pueden explorarse las secuencias y los resultados de cada posición.
 
-### 9.7. Ciclos
+### 9.7. Caminos más probables: Dijkstra frente al algoritmo voraz
+
+| Nivel | Voraz (jugada más popular) | Prob. | Dijkstra (camino más probable) | Prob. |
+|---|---|---|---|---|
+| 1–5 | `1.e4 e5 2.Nf3 Nc6 3.Bc4` | 59,75 % → 3,10 % | Coincide | — |
+| 6 | `… 3.Bc4 Nf6` | 0,91 % | `… 3.d4 exd4` (Escocesa) | 1,08 % |
+| 7 | `… 3.Bc4 Nf6 4.Ng5` | 0,32 % | `… 3.d4 exd4 4.Nxd4` | 0,78 % |
+| 8 | `… 4.Ng5 d5` | 0,25 % | `1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6` | 0,35 % |
+| 10 | `… 4.Ng5 d5 5.exd5 Nxd5` | 0,13 % | `… 5.Nc3 a6` (Siciliana Najdorf) | 0,19 % |
+| 12 | `… 5.exd5 Nxd5 6.Nxf7 Kxf7` (Fegatello) | 0,04 % | `1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.O-O Be7 6.Re1 b5` (Española Cerrada) | 0,06 % |
+
+Hasta la quinta media jugada, elegir siempre la jugada más popular coincide con el camino más probable. En la sexta se separan, y el motivo ilustra bien por qué un algoritmo voraz no es óptimo. Tras `3.Bc4`, las negras reparten sus respuestas entre varias jugadas, así que incluso la más popular (`3...Nf6`) solo conserva un 0,91 % de las partidas. `3.d4` es menos popular que `3.Bc4`, pero su respuesta `3...exd4` es casi obligada, y por eso la Escocesa mantiene más probabilidad (1,08 %). El voraz solo mira un paso y no puede anticiparlo; Dijkstra sí.
+
+A mayor profundidad, Dijkstra encuentra las líneas principales de la teoría: la Siciliana Najdorf, a pesar de que empieza con `1...c5`, menos popular que `1...e5`, y la Española Cerrada. El voraz, en cambio, desemboca en el ataque Fegatello (`4.Ng5` y `6.Nxf7`), una línea agresiva muy propia de partidas entre aficionados. La diferencia llega a ser de más del doble (0,78 % frente a 0,32 % en la séptima media jugada), y en la duodécima el camino de Dijkstra sigue siendo un 50 % más probable que el del voraz.
+
+En las diez aperturas conocidas analizadas (Najdorf, Dragón, Española, Italiana, Philidor, Francesa, Caro-Kann, Escandinava, Gambito de Dama e India de Rey), el orden de jugadas habitual coincide con el camino más probable: en este dataset, los jugadores llegan a ellas por su orden estándar y no por transposición. Las más probables son el Gambito de Dama (4,66 %), la Defensa Philidor (3,58 %) y la Escandinava (2,51 %).
+
+**Por franjas de nivel.** Aplicando los mismos algoritmos a los tres grafos de nivel, el camino más probable cambia con el nivel de los jugadores:
+
+| Franja | Primera divergencia con el voraz | Camino más probable a mayor profundidad |
+|---|---|---|
+| Bajo | Media jugada 7: Escocesa (0,74 % frente a 0,38 %) | Desde la media jugada 10 vuelve a la línea del voraz (`4.Ng5 d5 5.exd5 Nxd5`) y termina en el ataque Fegatello (`6.Nxf7 Kxf7`) |
+| Medio | Media jugada 6: Escocesa (1,15 % frente a 1,02 %) | Najdorf (nivel 10) y Fegatello (nivel 12) |
+| Alto | Media jugada 6: Siciliana abierta, `1.e4 c5 2.Nf3 Nc6 3.d4 cxd4` (1,58 % frente a 0,93 %) | Najdorf (niveles 8–10) y Española Cerrada (niveles 11–12) |
+
+En la franja alta la ventaja de Dijkstra sobre el voraz es la mayor: en la séptima media jugada, el camino más probable es cinco veces más probable que el del voraz (1,42 % frente a 0,28 %). Las líneas más probables de la franja baja desembocan en un ataque típico de aficionados, mientras que las de la franja alta siguen las líneas principales de la teoría.
+
+La probabilidad de las aperturas conocidas también cambia con el nivel:
+
+| Apertura | Bajo | Medio | Alto |
+|---|---|---|---|
+| Defensa India de Rey | 0,03 % | 0,09 % | 0,32 % |
+| Siciliana Najdorf | 0,05 % | 0,19 % | 0,33 % |
+| Defensa Caro-Kann | 0,21 % | 0,56 % | 1,50 % |
+| Defensa Francesa | 0,66 % | 0,98 % | 2,69 % |
+| Gambito de Dama | 3,60 % | 4,77 % | 5,61 % |
+| Defensa Escandinava | 2,96 % | 2,34 % | 2,23 % |
+| Defensa Philidor | 4,48 % | 3,93 % | 2,33 % |
+
+Las aperturas más teóricas multiplican su probabilidad con el nivel (la India de Rey por diez, la Caro-Kann por siete, la Najdorf por más de seis), mientras que la Philidor y la Escandinava, más habituales entre aficionados, pierden peso.
+
+### 9.8. Ciclos
 
 El grafo total contiene solo **20 arcos de retroceso** entre 469.418 aristas, todos ellos debidos a piezas (sobre todo caballos) que van y vuelven, como en `… Ne5 Qd4 Nf3`. El grafo es, en la práctica, un DAG: las repeticiones de posiciones en la apertura son anecdóticas y apenas afectan al recuento de transposiciones (20 de 29.091).
 
@@ -304,14 +361,15 @@ El grafo total contiene solo **20 arcos de retroceso** entre 469.418 aristas, to
    - **líneas compartidas más largas**: la ramificación se cruza a partir de la quinta media jugada;
    - **más jugadas "de teoría"** (`1.d4`, `1.c4`, `1.Nf3`) y menos jugadas pasivas (`1.e3`);
    - más tablas y menos ventaja de las blancas.
-5. **Modelo.** Que haya decenas de miles de transposiciones (29.091), entre ellas líneas tan jugadas como la Italiana o la Francesa, confirma que el ajedrez de aperturas debe modelarse como un grafo y no como un árbol. Por otra parte, la práctica ausencia de ciclos lo convierte, a efectos prácticos, en un DAG.
+5. **Caminos más probables.** Elegir siempre la jugada más popular no da la secuencia más probable: a partir de la sexta media jugada, Dijkstra encuentra caminos más probables (más del doble en la séptima media jugada: 0,78 % frente a 0,32 %), que corresponden a las líneas principales de la teoría (Escocesa, Najdorf, Española Cerrada), mientras que la estrategia voraz acaba en un ataque típico de aficionados. Por franjas, el camino más probable de los jugadores de nivel bajo es precisamente ese ataque, mientras que en la franja alta es la Siciliana abierta, cinco veces más probable que la línea voraz; y aperturas teóricas como la Najdorf, la Caro-Kann o la India de Rey multiplican su probabilidad entre seis y diez veces del nivel bajo al alto.
+6. **Modelo.** Que haya decenas de miles de transposiciones (29.091), entre ellas líneas tan jugadas como la Italiana o la Francesa, confirma que el ajedrez de aperturas debe modelarse como un grafo y no como un árbol. Por otra parte, la práctica ausencia de ciclos lo convierte, a efectos prácticos, en un DAG.
 
 ## 11. Limitaciones y trabajo futuro
 
 - **Representatividad.** En 2013 Lichess tenía pocos usuarios, y el nivel de la franja alta (ELO medio ≥ 1673) no corresponde a jugadores expertos. Sería interesante repetir el análisis con un mes reciente o con una base de partidas de maestros.
 - **Correlación frente a causa.** Los resultados por apertura no aíslan el efecto del nivel de los jugadores.
 - **Ritmo de juego.** No hemos distinguido entre partidas bala, relámpago y clásicas, que podrían mostrar patrones distintos.
-- **Caminos más probables.** Inicialmente planteamos aplicar el **algoritmo de Dijkstra** con coste −log(probabilidad de la jugada) para encontrar la secuencia más probable hasta cada posición, y compararla con un algoritmo voraz que eligiera siempre la jugada más frecuente. Por falta de tiempo queda como trabajo futuro.
+- **Coste de Dijkstra.** El coste −log p mide la popularidad de las jugadas, no su calidad. Una extensión natural sería ponderar las aristas por los resultados (por ejemplo, buscar la secuencia que maximiza el porcentaje de victorias de un bando).
 
 ## 12. Uso de la IA
 
@@ -319,6 +377,7 @@ Utilizamos Claude (Anthropic), y Pedro utilizó además [herramienta], como apoy
 
 - **Planificación:** la IA revisó la idea inicial y propuso cambios clave: preprocesar con `python-chess`, construir un grafo por franja de nivel y limitar la profundidad.
 - **Programación guiada:** en la mayor parte del código Python y C++, la IA explicaba el objetivo y daba la estructura con huecos que completábamos nosotros, corrigiendo nuestros errores. Antes de ejecutar algo predecíamos el resultado, y validamos todos los algoritmos con el grafo de prueba calculado a mano.
+- **Dijkstra:** la IA propuso usar −log(p) como coste y escribió el código; nosotros completamos la relajación y validamos el resultado con el grafo de prueba calculado a mano.
 - **Trabajo hecho directamente por la IA:** la corrección del preprocesado y de la validación al integrar el pull request, los scripts de gráficas y de visualización del grafo y los borradores de esta memoria y de la documentación, que revisamos nosotros.
 - **Verificación:** ningún resultado de la IA se aceptó sin comprobarlo con datos. Un ejemplo: la IA afirmó al principio que el nivel BFS y la profundidad de Python coincidirían siempre. Los datos lo desmintieron y la propiedad correcta (nivel ≤ ply) se convirtió en un resultado del trabajo.
 
@@ -326,7 +385,7 @@ Utilizamos Claude (Anthropic), y Pedro utilizó además [herramienta], como apoy
 
 | Miembro | Aportación |
 |---|---|
-| **Juan Bautista Martínez** | Planteamiento y planificación del proyecto. Entorno, estructura y repositorio. Análisis exploratorio de los datos y decisiones de filtrado. Script de descarga y exploración. Implementación completa en C++ (estructuras, lectura, grados, BFS y DFS). Grafo de prueba y validación de los algoritmos. Revisión e integración del pull request. Franjas por terciles. Ejecución de los experimentos, análisis de los resultados y redacción de la memoria. |
+| **Juan Bautista Martínez** | Planteamiento y planificación del proyecto. Entorno, estructura y repositorio. Análisis exploratorio de los datos y decisiones de filtrado. Script de descarga y exploración. Implementación en C++ (estructuras, lectura, grados, BFS, DFS y Dijkstra). Grafo de prueba y validación de los algoritmos. Revisión e integración del pull request. Franjas por terciles. Ejecución de los experimentos, análisis de los resultados y redacción de la memoria. |
 | **Pedro Zamora Abellán** | Primera versión del preprocesado (`procesaPartidas.py`), base de la versión final, incluida la decisión de contar cada arista una vez por partida. Pruebas automáticas (`ejecutar_pruebas.py`). Scripts de validación y estadísticas (`validarCSV.py`, `validarResultado.py`, `informeEstadistico.py`, `movimientosFrecuentes.py`, `porcentajesTransiciones.py`, `graficosEstadisticos.py`). Detección de las 288 discrepancias entre el BFS y la profundidad de Python. Borrador del README. |
 
 El historial de commits del repositorio refleja el trabajo de cada miembro.

@@ -4,7 +4,7 @@ Proyecto de la asignatura Algoritmos y Estructuras de Datos I (Universidad de Mu
 
 ## 1. Descripción
 
-Estudiamos cómo evolucionan las partidas de ajedrez desde la posición inicial, a partir de partidas reales de Lichess. Las primeras jugadas de todas las partidas se representan como un **grafo dirigido y ponderado**, y sobre él se aplican algoritmos de grafos implementados en **C++**: recorrido en anchura (BFS), recorrido en profundidad (DFS), grados de los nodos y detección de ciclos.
+Estudiamos cómo evolucionan las partidas de ajedrez desde la posición inicial, a partir de partidas reales de Lichess. Las primeras jugadas de todas las partidas se representan como un **grafo dirigido y ponderado**, y sobre él se aplican algoritmos de grafos implementados en **C++**: recorrido en anchura (BFS), recorrido en profundidad (DFS), grados de los nodos, detección de ciclos y el algoritmo de Dijkstra para encontrar las secuencias de jugadas más probables.
 
 Reparto entre lenguajes:
 
@@ -83,10 +83,9 @@ python src/python/validarCSV.py
 # 3. Programa en C++
 make
 python ejecutar_pruebas.py                     # pruebas con los grafos de test/
-./bin/grafo data/processed/nodes.csv data/processed/edges_total.csv total
-./bin/grafo data/processed/nodes.csv data/processed/edges_bajo.csv  bajo
-./bin/grafo data/processed/nodes.csv data/processed/edges_medio.csv medio
-./bin/grafo data/processed/nodes.csv data/processed/edges_alto.csv  alto
+for f in total bajo medio alto; do
+  ./bin/grafo data/processed/nodes.csv data/processed/edges_$f.csv $f data/aperturas.txt | tee results/salida_$f.txt
+done
 
 # 4. Informes y gráficas
 python src/python/validarResultado.py
@@ -98,7 +97,7 @@ python src/python/graficasResultados.py
 python src/python/visualizarGrafo.py
 ```
 
-El programa en C++ recibe el fichero de nodos, el de aristas y una etiqueta. Escribe `results/grados_<etiqueta>.csv` y `results/bfs_<etiqueta>.csv` y muestra por pantalla las transposiciones, el BFS por niveles, la comprobación frente al `ply` de Python y los ciclos.
+El programa en C++ recibe el fichero de nodos, el de aristas, una etiqueta y, opcionalmente, una lista de aperturas (`data/aperturas.txt`, una por línea con el formato `Nombre;jugadas`). Escribe `results/grados_<etiqueta>.csv`, `results/bfs_<etiqueta>.csv` y `results/dijkstra_<etiqueta>.csv`, y muestra por pantalla las transposiciones, el BFS por niveles, la comprobación frente al `ply` de Python, los ciclos y la comparación entre el camino más probable (Dijkstra) y el algoritmo voraz.
 
 ## 7. Validación
 

@@ -1,0 +1,5 @@
+# Aperturas del grafo de prueba
+Transposicion d4 d5 Nf3;d4 d5 Nf3
+Transposicion por el otro orden;Nf3 d5 d4
+Siciliana;e4 c5
+No existe;c4

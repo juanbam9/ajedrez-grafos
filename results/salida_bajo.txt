@@ -38,3 +38,27 @@ Primer ciclo encontrado:
   nodo 134491 "e4 e5 Nf3 d6 Bc4 Nc6 d3 a6 Ng5 Nh6"
   nodo 295770 "e4 d6 Bc4 e5 Nf3 Nc6 d3 a6 Ng5 Nh6 Nf3"
   (y vuelta al nodo 104320)
+Camino mas probable (Dijkstra) frente al voraz, por profundidad:
+  nivel 1: voraz 61.59 % "e4" | Dijkstra 61.59 % "e4"
+  nivel 2: voraz 33.04 % "e4 e5" | Dijkstra 33.04 % "e4 e5"
+  nivel 3: voraz 18.56 % "e4 e5 Nf3" | Dijkstra 18.56 % "e4 e5 Nf3"
+  nivel 4: voraz 9.63 % "e4 e5 Nf3 Nc6" | Dijkstra 9.63 % "e4 e5 Nf3 Nc6"
+  nivel 5: voraz 2.93 % "e4 e5 Nf3 Nc6 Bc4" | Dijkstra 2.93 % "e4 e5 Nf3 Nc6 Bc4"
+  nivel 6: voraz 0.91 % "e4 e5 Nf3 Nc6 Bc4 Nf6" | Dijkstra 0.91 % "e4 e5 Nf3 Nc6 Bc4 Nf6"
+  nivel 7: voraz 0.38 % "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5" | Dijkstra 0.74 % "e4 e5 Nf3 Nc6 d4 exd4 Nxd4"  <-- DISTINTO
+  nivel 8: voraz 0.27 % "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5" | Dijkstra 0.38 % "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nxd4"  <-- DISTINTO
+  nivel 9: voraz 0.25 % "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5" | Dijkstra 0.38 % "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nxd4 Qxd4"  <-- DISTINTO
+  nivel 10: voraz 0.17 % "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5" | Dijkstra 0.17 % "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5"
+  nivel 11: voraz 0.06 % "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Qf3" | Dijkstra 0.06 % "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Qf3"
+  nivel 12: voraz 0.03 % "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Qf3 f6" | Dijkstra 0.04 % "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7"  <-- DISTINTO
+Camino mas probable hasta aperturas conocidas:
+  Defensa Siciliana Najdorf: orden habitual "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6" 0.05 % | mas probable "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6" 0.05 %
+  Defensa Siciliana Dragon: orden habitual "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6" 0.02 % | mas probable "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6" 0.02 %
+  Apertura Espanola (Ruy Lopez): orden habitual "e4 e5 Nf3 Nc6 Bb5 a6" 0.57 % | mas probable "e4 e5 Nf3 Nc6 Bb5 a6" 0.57 %
+  Apertura Italiana: orden habitual "e4 e5 Nf3 Nc6 Bc4 Bc5" 0.60 % | mas probable "e4 e5 Nf3 Nc6 Bc4 Bc5" 0.60 %
+  Defensa Philidor: orden habitual "e4 e5 Nf3 d6" 4.48 % | mas probable "e4 e5 Nf3 d6" 4.48 %
+  Defensa Francesa: orden habitual "e4 e6 d4 d5" 0.66 % | mas probable "e4 e6 d4 d5" 0.66 %
+  Defensa Caro-Kann: orden habitual "e4 c6 d4 d5" 0.21 % | mas probable "e4 c6 d4 d5" 0.21 %
+  Defensa Escandinava: orden habitual "e4 d5 exd5 Qxd5" 2.96 % | mas probable "e4 d5 exd5 Qxd5" 2.96 %
+  Gambito de Dama: orden habitual "d4 d5 c4" 3.60 % | mas probable "d4 d5 c4" 3.60 %
+  Defensa India de Rey: orden habitual "d4 Nf6 c4 g6 Nc3 Bg7" 0.03 % | mas probable "d4 Nf6 c4 g6 Nc3 Bg7" 0.03 %

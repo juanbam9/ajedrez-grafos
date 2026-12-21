@@ -1,0 +1,13 @@
+nivel,prob_voraz,secuencia_voraz,prob_dijkstra,secuencia_dijkstra
+1,0.615937,e4,0.615937,e4
+2,0.330396,e4 e5,0.330396,e4 e5
+3,0.185641,e4 e5 Nf3,0.185641,e4 e5 Nf3
+4,0.0962888,e4 e5 Nf3 Nc6,0.0962888,e4 e5 Nf3 Nc6
+5,0.0293285,e4 e5 Nf3 Nc6 Bc4,0.0293285,e4 e5 Nf3 Nc6 Bc4
+6,0.00912799,e4 e5 Nf3 Nc6 Bc4 Nf6,0.00912799,e4 e5 Nf3 Nc6 Bc4 Nf6
+7,0.00381864,e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5,0.0074228,e4 e5 Nf3 Nc6 d4 exd4 Nxd4
+8,0.00268118,e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5,0.00380418,e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nxd4
+9,0.00249837,e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5,0.00378099,e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nxd4 Qxd4
+10,0.00172651,e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5,0.00172651,e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5
+11,0.000582197,e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Qf3,0.000582197,e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Qf3
+12,0.00028106,e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Qf3 f6,0.000401515,e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7

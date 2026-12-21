@@ -1,0 +1,4 @@
+nivel,prob_voraz,secuencia_voraz,prob_dijkstra,secuencia_dijkstra
+1,0.5,e4,0.5,e4
+2,0.3,e4 e5,0.3,e4 e5
+3,0.3,e4 e5 PRUEBA,0.3,d4 d5 Nf3
