@@ -6,7 +6,7 @@ El enunciado permite y fomenta el uso de la IA generativa, siempre que esté doc
 
 | Herramienta | Quién la usó | Para qué |
 |---|---|---|
-| Claude (Anthropic) | Juan Bautista | Planificación, guía paso a paso del código Python y C++, revisión y corrección del pull request, script de gráficas y redacción de borradores de la documentación |
+| Claude (Anthropic) | Juan Bautista | Planificación, guía paso a paso del código Python y C++ (incluido Dijkstra), revisión y corrección del pull request, scripts de gráficas, visualización del grafo y explorador web, y redacción de borradores de la documentación |
 | [Herramienta que usó Pedro] | Pedro | Primera versión del preprocesado, scripts de validación y estadísticas, pruebas automáticas y borrador del README |
 
 ## Cómo trabajamos con la IA
@@ -50,6 +50,8 @@ Pedro entregó la primera versión del preprocesado mediante un pull request. La
 - se habían subido 57 MB de datos generados;
 - había algoritmos de grafos implementados en Python.
 
+Por falta de tiempo, **la IA hizo estas correcciones directamente**: el preprocesado con franjas y salida ordenada, la validación, el informe estadístico, el README y la comprobación cruzada del `main.cpp`. Además, reescribió los commits de Pedro sin los datos, manteniendo su autoría. Antes de entregarlo lo probó con partidas sintéticas que incluían los casos límite y ensayó la integración en un clon limpio del repositorio. Nosotros aplicamos los cambios, comprobamos que compilaba y pasaba las pruebas, y la IA revisó el resultado en GitHub (detectó que se habían subido por error ficheros temporales, uno de 42 MB, y los quitamos).
+
 **Error de la IA corregido gracias a los datos.** La IA había afirmado que el nivel BFS de cada nodo debía coincidir con el `ply` calculado en Python. Los datos reales mostraron 288 nodos en los que no coincidía. Al analizarlo, la IA reconoció el error: el BFS puede combinar trozos de partidas distintas, así que la propiedad correcta es nivel ≤ ply. Comprobamos en los datos que en los 288 casos la diferencia era de 2 o 4 medias jugadas. Lo que parecía un fallo se convirtió en un resultado: posiciones alcanzadas "perdiendo tiempos".
 
 ## 21/12: experimentos y documentación
@@ -57,6 +59,10 @@ Pedro entregó la primera versión del preprocesado mediante un pull request. La
 - Ejecutamos el preprocesado y la validación con los datos reales: 121.114 partidas válidas y todas las comprobaciones superadas.
 - **Franjas de ELO.** Al ver los resultados detectamos que la franja alta solo tenía 1.812 partidas (1,5 %). La IA explicó por qué eso invalidaba la comparación y propuso usar terciles del ELO medio, que calculamos con un comando de terminal.
 - **Gráficas.** El script `graficasResultados.py` lo escribió la IA, que lo probó con datos sintéticos. Python solo lee los resultados del programa en C++ y los dibuja.
+- **Visualización del grafo.** `visualizarGrafo.py` lo escribió la IA. Al ver la primera imagen, nos pareció que el dibujo se parecía más a un árbol que a un grafo. La IA explicó que era un efecto del filtro (el camino minoritario de cada transposición no supera el umbral) y añadió una figura específica con las seis transposiciones más jugadas, que muestra los "rombos" que un árbol no puede representar.
+- **Dijkstra.** La IA propuso usar −log(p) como coste para encontrar el camino más probable, compararlo con un algoritmo voraz, y escribió el código. Nosotros completamos la relajación a partir del pseudocódigo de clase y, antes de ejecutarlo, calculamos a mano el resultado esperado con el grafo de prueba (30 % frente a 20 % para la transposición), que el programa reprodujo.
+- **Error de memoria.** Un cambio propuesto por la IA para limitar el análisis a 12 medias jugadas introdujo una escritura fuera de los límites de un vector. Lo detectamos porque el programa fallaba con mensajes como `corrupted size vs. prev_size` al ejecutarlo sobre las franjas. La IA identificó la causa, la corrigió y verificó con AddressSanitizer que la versión anterior fallaba y la nueva no. Volvimos a ejecutar todos los experimentos.
+- **Explorador web.** La idea de visualizar los datos sobre un tablero fue nuestra; la IA diseñó y programó `explorador.py` y lo probó en un navegador sin interfaz. Nosotros lo revisamos con los datos reales.
 - **Documentación.** La IA redactó los borradores del diario, de este documento y de las secciones de la memoria a partir del trabajo de cada sesión. Nosotros los revisamos.
 
 ## Qué hemos aprendido nosotros

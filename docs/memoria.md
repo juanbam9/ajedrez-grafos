@@ -133,6 +133,7 @@ download.py ──► procesaPartidas.py ──► nodes.csv + edges_<franja>.cs
                                                    │
                                                    ▼
                   results/ ──► graficasResultados.py, visualizarGrafo.py ──► gráficas
+                           └──► explorador.py ──► explorador web (explorador.html)
 ```
 
 El preprocesado genera un `nodes.csv` común (identificador, profundidad mínima, EPD y secuencia de jugadas de cada posición) y un fichero de aristas por grafo: `edges_total.csv`, `edges_bajo.csv`, `edges_medio.csv` y `edges_alto.csv`.
@@ -233,7 +234,7 @@ La propiedad correcta es, por tanto, **nivel BFS ≤ ply**, y se cumple en todos
 
 ## 8. Diseño de los experimentos
 
-Aplicamos **los mismos algoritmos** (grados, BFS por niveles y DFS) a **cuatro grafos**: el total y los de las tres franjas de nivel. Las tres franjas tienen el mismo número de partidas (unas 40.400), así que sus métricas son directamente comparables. Además, en el grafo total contrastamos los resultados de dos algoritmos distintos en dos ocasiones: la profundidad calculada al recorrer las partidas en Python frente al BFS en C++, y el algoritmo voraz frente a Dijkstra.
+Aplicamos **los mismos algoritmos** (grados, BFS por niveles, DFS y Dijkstra) a **cuatro grafos**: el total y los de las tres franjas de nivel. Las tres franjas tienen el mismo número de partidas (unas 40.400), así que sus métricas son directamente comparables. Además, en el grafo total contrastamos los resultados de dos algoritmos distintos en dos ocasiones: la profundidad calculada al recorrer las partidas en Python frente al BFS en C++, y el algoritmo voraz frente a Dijkstra.
 
 ## 9. Resultados
 
@@ -304,6 +305,8 @@ Cada transposición forma un "rombo": dos caminos que se separan desde una misma
 | `1.d4 d5 2.e3` | `1.d4 d5 2.e3` y `1.e3 d5 2.d4` | 2.198 |
 
 La quinta es precisamente la transposición que utilizamos en el grafo de prueba (apartado 7.1), que en los datos reales reúne 2.798 partidas. El repositorio incluye además una versión interactiva (`results/graficos/grafo_interactivo.html`) con las jugadas de al menos 1.000 partidas hasta la sexta media jugada, en la que pueden explorarse las secuencias y los resultados de cada posición.
+
+Por último, `explorador.py` genera un **explorador web** (`results/explorador.html`) que permite recorrer el grafo jugada a jugada sobre un tablero: cada posición es un vértice y cada jugada de la tabla una arista que se recorre al pulsarla. Para cada posición muestra las partidas que llegan a ella, los resultados y las jugadas siguientes en la franja de nivel elegida, avisa cuando la posición es una transposición (con enlaces a cada camino) e indica la probabilidad del orden de jugadas recorrido, la misma medida que utiliza Dijkstra. La página solo presenta los datos del grafo; todos los cálculos del análisis se realizan en C++.
 
 ### 9.7. Caminos más probables: Dijkstra frente al algoritmo voraz
 
@@ -378,14 +381,14 @@ Utilizamos Claude (Anthropic), y Pedro utilizó además [herramienta], como apoy
 - **Planificación:** la IA revisó la idea inicial y propuso cambios clave: preprocesar con `python-chess`, construir un grafo por franja de nivel y limitar la profundidad.
 - **Programación guiada:** en la mayor parte del código Python y C++, la IA explicaba el objetivo y daba la estructura con huecos que completábamos nosotros, corrigiendo nuestros errores. Antes de ejecutar algo predecíamos el resultado, y validamos todos los algoritmos con el grafo de prueba calculado a mano.
 - **Dijkstra:** la IA propuso usar −log(p) como coste y escribió el código; nosotros completamos la relajación y validamos el resultado con el grafo de prueba calculado a mano.
-- **Trabajo hecho directamente por la IA:** la corrección del preprocesado y de la validación al integrar el pull request, los scripts de gráficas y de visualización del grafo y los borradores de esta memoria y de la documentación, que revisamos nosotros.
-- **Verificación:** ningún resultado de la IA se aceptó sin comprobarlo con datos. Un ejemplo: la IA afirmó al principio que el nivel BFS y la profundidad de Python coincidirían siempre. Los datos lo desmintieron y la propiedad correcta (nivel ≤ ply) se convirtió en un resultado del trabajo.
+- **Trabajo hecho directamente por la IA:** la corrección del preprocesado y de la validación al integrar el pull request, los scripts de gráficas, de visualización del grafo y del explorador web, y los borradores de esta memoria y de la documentación, que revisamos nosotros.
+- **Verificación:** ningún resultado de la IA se aceptó sin comprobarlo con datos. Un ejemplo: la IA afirmó al principio que el nivel BFS y la profundidad de Python coincidirían siempre. Los datos lo desmintieron y la propiedad correcta (nivel ≤ ply) se convirtió en un resultado del trabajo. Otro: un cambio propuesto por la IA en Dijkstra introdujo una escritura fuera de los límites de un vector, que detectamos porque el programa fallaba al ejecutarlo sobre las franjas; se corrigió y se verificó con AddressSanitizer, una herramienta que detecta accesos indebidos a memoria.
 
 ## 13. Aportación de cada miembro
 
 | Miembro | Aportación |
 |---|---|
-| **Juan Bautista Martínez** | Planteamiento y planificación del proyecto. Entorno, estructura y repositorio. Análisis exploratorio de los datos y decisiones de filtrado. Script de descarga y exploración. Implementación en C++ (estructuras, lectura, grados, BFS, DFS y Dijkstra). Grafo de prueba y validación de los algoritmos. Revisión e integración del pull request. Franjas por terciles. Ejecución de los experimentos, análisis de los resultados y redacción de la memoria. |
+| **Juan Bautista Martínez García** | Planteamiento y planificación del proyecto. Entorno, estructura y repositorio. Análisis exploratorio de los datos y decisiones de filtrado. Script de descarga y exploración. Implementación en C++ (estructuras, lectura, grados, BFS, DFS y Dijkstra). Grafo de prueba y validación de los algoritmos. Revisión e integración del pull request. Franjas por terciles. Ejecución de los experimentos, análisis de los resultados y redacción de la memoria. Propuesta de las visualizaciones del grafo y del explorador web. |
 | **Pedro Zamora Abellán** | Primera versión del preprocesado (`procesaPartidas.py`), base de la versión final, incluida la decisión de contar cada arista una vez por partida. Pruebas automáticas (`ejecutar_pruebas.py`). Scripts de validación y estadísticas (`validarCSV.py`, `validarResultado.py`, `informeEstadistico.py`, `movimientosFrecuentes.py`, `porcentajesTransiciones.py`, `graficosEstadisticos.py`). Detección de las 288 discrepancias entre el BFS y la profundidad de Python. Borrador del README. |
 
 El historial de commits del repositorio refleja el trabajo de cada miembro.

@@ -8,7 +8,7 @@ Estudiamos cómo evolucionan las partidas de ajedrez desde la posición inicial,
 
 Reparto entre lenguajes:
 
-- **Python**: descarga y preprocesado de las partidas (generación del grafo en CSV), validación de los datos y gráficas.
+- **Python**: descarga y preprocesado de las partidas (generación del grafo en CSV), validación de los datos, gráficas y un explorador web para recorrer los resultados.
 - **C++**: núcleo del proyecto. Carga el grafo y ejecuta los algoritmos.
 
 ## 2. Datos
@@ -37,18 +37,20 @@ ajedrez-grafos/
 │   ├── porcentajesTransiciones.py  resultados de las jugadas más frecuentes
 │   ├── graficosEstadisticos.py     gráficas en results/graficos/
 │   ├── graficasResultados.py       gráficas de los experimentos y tabla resumen
-│   └── visualizarGrafo.py          subgrafo de aperturas (imagen e interactivo)
+│   ├── visualizarGrafo.py          subgrafo de aperturas y transposiciones (imágenes e interactivo)
+│   └── explorador.py               explorador web de aperturas (results/explorador.html)
 ├── src/cpp/
 │   ├── grafo.h / grafo.cpp         grafo con listas de adyacencia y lectura de CSV
-│   ├── algoritmos.h / .cpp         grados, BFS por niveles, DFS con colores
+│   ├── algoritmos.h / .cpp         grados, BFS por niveles, DFS con colores, Dijkstra y voraz
 │   └── main.cpp                    programa principal
 ├── test/                           grafos de prueba con resultados conocidos
+├── data/aperturas.txt              aperturas conocidas para Dijkstra y el explorador
 ├── data/raw/                       dataset descargado (no se incluye en Git)
 ├── data/processed/                 CSV generados (no se incluyen en Git)
-├── results/                        resultados de los algoritmos
+├── results/                        resultados de los algoritmos, gráficas y explorador web
 ├── docs/                           documentación y uso de la IA
 ├── ejecutar_pruebas.py             pruebas automáticas del programa C++
-└── Makefile
+└── makefile
 ```
 
 ## 5. Formato de los ficheros intermedios
@@ -95,16 +97,29 @@ python src/python/porcentajesTransiciones.py
 python src/python/graficosEstadisticos.py
 python src/python/graficasResultados.py
 python src/python/visualizarGrafo.py
+python src/python/explorador.py
 ```
 
 El programa en C++ recibe el fichero de nodos, el de aristas, una etiqueta y, opcionalmente, una lista de aperturas (`data/aperturas.txt`, una por línea con el formato `Nombre;jugadas`). Escribe `results/grados_<etiqueta>.csv`, `results/bfs_<etiqueta>.csv` y `results/dijkstra_<etiqueta>.csv`, y muestra por pantalla las transposiciones, el BFS por niveles, la comprobación frente al `ply` de Python, los ciclos y la comparación entre el camino más probable (Dijkstra) y el algoritmo voraz.
 
-## 7. Validación
+## 7. Explorar los resultados
+
+Abre en el navegador (no requiere conexión ni instalar nada):
+
+- **`results/explorador.html`**: explorador de aperturas. Muestra un tablero con la posición actual y las jugadas siguientes con sus partidas y resultados; al pulsar una jugada se recorre esa arista del grafo. Permite cambiar de franja de ELO, avisa de las transposiciones y muestra la probabilidad del orden de jugadas recorrido.
+- **`results/graficos/grafo_interactivo.html`**: el subgrafo de las jugadas más populares, con zoom y arrastre.
+- **`results/graficos/`**: las gráficas de los experimentos, incluidas en la memoria.
+
+```bash
+xdg-open results/explorador.html
+```
+
+## 8. Validación
 
 - `test/` contiene un grafo de 9 nodos con una transposición cuyos resultados se calcularon a mano, y una variante con un ciclo. `ejecutar_pruebas.py` comprueba que el programa los reproduce.
 - `validarCSV.py` comprueba los ids, el nodo inicial, que no haya comas ni comillas en los campos, que blancas + tablas + negras = partidas, el orden de las aristas y la coherencia del número de partidas entre franjas.
 - El nivel BFS de cada nodo se compara con el `ply` calculado en Python. El BFS da la distancia mínima en el grafo, que puede combinar trozos de partidas distintas, así que en el grafo total siempre se cumple nivel ≤ ply. Los nodos con nivel < ply corresponden a "atajos" por transposición (por ejemplo, `d4 c6 c4 c5` frente a `d4 c5 c4`).
 
-## 8. Uso de la IA
+## 9. Uso de la IA
 
 El uso de herramientas de IA generativa durante el proyecto está documentado en `docs/uso_ia.md`.
