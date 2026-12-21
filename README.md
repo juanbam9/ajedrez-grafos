@@ -1,99 +1,107 @@
-﻿# Proyecto de análisis de grafos de ajedrez
+﻿# Análisis de aperturas de ajedrez mediante grafos
+
+Proyecto de la asignatura Algoritmos y Estructuras de Datos I (Universidad de Murcia, curso 26/27), actividad del tema 4.
 
 ## 1. Descripción
 
-Este proyecto analiza partidas de ajedrez mediante teoría de grafos. Se utiliza un conjunto de partidas de Lichess para construir un grafo dirigido y ponderado que representa las posiciones y los movimientos realizados.
+Estudiamos cómo evolucionan las partidas de ajedrez desde la posición inicial, a partir de partidas reales de Lichess. Las primeras jugadas de todas las partidas se representan como un **grafo dirigido y ponderado**, y sobre él se aplican algoritmos de grafos implementados en **C++**: recorrido en anchura (BFS), recorrido en profundidad (DFS), grados de los nodos y detección de ciclos.
 
-El procesamiento de las partidas se realiza con Python y el análisis del grafo se complementa con programas desarrollados en C++.
+Reparto entre lenguajes:
 
-## 2. Datos utilizados
+- **Python**: descarga y preprocesado de las partidas (generación del grafo en CSV), validación de los datos y gráficas.
+- **C++**: núcleo del proyecto. Carga el grafo y ejecuta los algoritmos.
 
-Se utiliza el archivo de partidas de ajedrez de Lichess correspondiente a enero de 2013:
+## 2. Datos
 
-`lichess_db_standard_rated_2013-01.pgn.zst`
-
-El archivo contiene 121.332 partidas.
+Fichero de partidas puntuables de Lichess de enero de 2013 (`lichess_db_standard_rated_2013-01.pgn.zst`, 121.332 partidas), descargado de la Lichess Open Database. Se descartan las partidas sin ELO de alguno de los jugadores, con resultado no válido, con errores de lectura o sin jugadas.
 
 ## 3. Modelo del grafo
 
-El grafo es dirigido y ponderado:
+- **Nodos:** posiciones distintas del tablero, identificadas por su EPD (el FEN sin los contadores de jugadas), para que las transposiciones lleguen al mismo nodo. El nodo 0 es la posición inicial.
+- **Aristas:** jugadas (en notación SAN) que llevan de una posición a otra.
+- **Peso:** número de partidas que realizan esa jugada desde esa posición. Cada arista guarda además cuántas de esas partidas ganaron blancas, cuántas acabaron en tablas y cuántas ganaron negras. Una partida que repite posiciones cuenta una sola vez en cada arista.
+- **Profundidad:** las 12 primeras medias jugadas de cada partida.
+- **Franjas de ELO** (media de los dos jugadores): `bajo` < 1500, `medio` 1500–1999, `alto` ≥ 2000. Se genera un grafo por franja más el grafo `total`.
 
-- **Nodos:** representan posiciones únicas de ajedrez, identificadas mediante EPD.
-- **Aristas:** representan movimientos que llevan de una posición a otra.
-- **Peso:** indica cuántas partidas contienen esa transición.
-- **Resultados:** cada arista registra victorias blancas, tablas y victorias negras.
+## 4. Estructura del proyecto
 
-Para limitar el tamaño del análisis se procesan los primeros 12 medios movimientos de cada partida.
+```
+ajedrez-grafos/
+├── src/python/
+│   ├── download.py                 descarga y verifica el dataset
+│   ├── procesaPartidas.py          PGN -> nodes.csv y edges_<franja>.csv
+│   ├── validarCSV.py               validación de los CSV generados
+│   ├── validarResultado.py         coherencia de los resultados de las aristas
+│   ├── informeEstadistico.py       informe general del grafo total
+│   ├── movimientosFrecuentes.py    jugadas más frecuentes
+│   ├── porcentajesTransiciones.py  resultados de las jugadas más frecuentes
+│   └── graficosEstadisticos.py     gráficas en results/graficos/
+├── src/cpp/
+│   ├── grafo.h / grafo.cpp         grafo con listas de adyacencia y lectura de CSV
+│   ├── algoritmos.h / .cpp         grados, BFS por niveles, DFS con colores
+│   └── main.cpp                    programa principal
+├── test/                           grafos de prueba con resultados conocidos
+├── data/raw/                       dataset descargado (no se incluye en Git)
+├── data/processed/                 CSV generados (no se incluyen en Git)
+├── results/                        resultados de los algoritmos
+├── docs/                           documentación y uso de la IA
+├── ejecutar_pruebas.py             pruebas automáticas del programa C++
+└── Makefile
+```
 
-## 4. Procesamiento con Python
+## 5. Formato de los ficheros intermedios
 
-El programa `procesaPartidas.py` procesa el archivo PGN comprimido y genera:
+`data/processed/nodes.csv` (común a todas las franjas):
+```
+id,ply,epd,secuencia
+```
+`ply` es la profundidad mínima a la que aparece la posición en alguna partida, y `secuencia` las jugadas de esa partida hasta llegar a ella.
 
-- `data/processed/nodes.csv`
-- `data/processed/edges.csv`
+`data/processed/edges_<franja>.csv` (`total`, `bajo`, `medio`, `alto`):
+```
+origen,destino,san,partidas,blancas,tablas,negras
+```
+Las aristas están ordenadas por `(origen, destino, san)`, así que cada ejecución produce exactamente los mismos ficheros.
 
-También se han desarrollado programas para validar los datos, analizar discrepancias entre niveles, detectar transposiciones y estudiar los movimientos más frecuentes.
+## 6. Ejecución
 
-## 5. Resultados principales
-
-El procesamiento generó:
-
-- 436.169 nodos.
-- 469.418 aristas.
-- 29.091 nodos con más de una posición de origen distinta.
-- 288 nodos con discrepancias entre el nivel BFS y el nivel registrado durante el procesamiento.
-
-La validación de los resultados de las aristas no detectó errores.
-
-## 6. Análisis estadístico
-
-Se han estudiado las transiciones más frecuentes, los grados de salida de los nodos y los porcentajes de resultados asociados a los movimientos.
-
-Los gráficos generados se guardan en:
-
-`results/graficos/`
-
-Incluyen:
-
-- `top10_transiciones.png`
-- `porcentajes_resultados.png`
-- `distribucion_nodos.png`
-
-Los porcentajes describen los resultados observados en las partidas que contienen cada transición; no demuestran que un movimiento sea la causa de ganar o perder.
-
-## 7. Ejecución
-
-Instalar las dependencias:
+Requisitos: Python 3.10 o superior y `g++` con soporte de C++17.
 
 ```bash
+# 1. Entorno de Python
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-```
 
-Procesar las partidas:
-
-```bash
-python src/python/procesaPartidas.py
-```
-
-Ejecutar los análisis estadísticos:
-
-```bash
+# 2. Datos
+python src/python/download.py
+python src/python/procesaPartidas.py           # unos minutos; --max-games 1000 para una prueba rápida
 python src/python/validarCSV.py
-python src/python/analizarDiscrepancias.py
-python src/python/resumenDiscrepancias.py
-python src/python/analizarTransposiciones.py
+
+# 3. Programa en C++
+make
+python ejecutar_pruebas.py                     # pruebas con los grafos de test/
+./bin/grafo data/processed/nodes.csv data/processed/edges_total.csv total
+./bin/grafo data/processed/nodes.csv data/processed/edges_bajo.csv  bajo
+./bin/grafo data/processed/nodes.csv data/processed/edges_medio.csv medio
+./bin/grafo data/processed/nodes.csv data/processed/edges_alto.csv  alto
+
+# 4. Informes y gráficas
 python src/python/validarResultado.py
 python src/python/informeEstadistico.py
-python src/python/topMovimientos.py
 python src/python/movimientosFrecuentes.py
 python src/python/porcentajesTransiciones.py
 python src/python/graficosEstadisticos.py
 ```
 
-## 8. Integración con C++
+El programa en C++ recibe el fichero de nodos, el de aristas y una etiqueta. Escribe `results/grados_<etiqueta>.csv` y `results/bfs_<etiqueta>.csv` y muestra por pantalla las transposiciones, el BFS por niveles, la comprobación frente al `ply` de Python y los ciclos.
 
-El programa en C++ carga los archivos CSV generados por Python y realiza análisis adicionales del grafo, como el cálculo de grados de entrada y salida, la búsqueda en anchura (BFS) y la detección de ciclos.
+## 7. Validación
 
-## 9. Conclusión
+- `test/` contiene un grafo de 9 nodos con una transposición cuyos resultados se calcularon a mano, y una variante con un ciclo. `ejecutar_pruebas.py` comprueba que el programa los reproduce.
+- `validarCSV.py` comprueba los ids, el nodo inicial, que no haya comas ni comillas en los campos, que blancas + tablas + negras = partidas, el orden de las aristas y la coherencia del número de partidas entre franjas.
+- El nivel BFS de cada nodo se compara con el `ply` calculado en Python. El BFS da la distancia mínima en el grafo, que puede combinar trozos de partidas distintas, así que en el grafo total siempre se cumple nivel ≤ ply. Los nodos con nivel < ply corresponden a "atajos" por transposición (por ejemplo, `d4 c6 c4 c5` frente a `d4 c5 c4`).
 
-El proyecto permite representar y analizar partidas de ajedrez mediante un grafo dirigido y ponderado. El uso conjunto de Python y C++ facilita el procesamiento de los datos y el estudio de las propiedades estructurales del grafo.
+## 8. Uso de la IA
+
+El uso de herramientas de IA generativa durante el proyecto está documentado en `docs/uso_ia.md`.

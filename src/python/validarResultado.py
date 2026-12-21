@@ -3,7 +3,7 @@ import csv
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
-ARCHIVO = RAIZ / "data" / "processed" / "edges.csv"
+ARCHIVO = RAIZ / "data" / "processed" / "edges_total.csv"
 
 total_aristas = 0
 total_partidas = 0

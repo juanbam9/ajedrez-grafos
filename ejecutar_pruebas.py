@@ -1,10 +1,12 @@
 
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent
-EJECUTABLE = RAIZ / "bin" / "grafo.exe"
+# En Windows el ejecutable lleva extension .exe; en Linux y macOS, no.
+EJECUTABLE = RAIZ / "bin" / ("grafo.exe" if os.name == "nt" else "grafo")
 
 def ejecutar_comando(comando):
     return subprocess.run(

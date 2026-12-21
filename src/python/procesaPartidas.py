@@ -1,12 +1,28 @@
+"""
+Preprocesado de las partidas de Lichess.
 
+Lee el PGN comprimido, recorre las primeras MAX_PLY medias jugadas de cada
+partida valida y genera los ficheros que carga el programa en C++:
+
+  data/processed/nodes.csv          id,ply,epd,secuencia   (comun a todos)
+  data/processed/edges_total.csv    origen,destino,san,partidas,blancas,tablas,negras
+  data/processed/edges_bajo.csv     media de ELO < 1500
+  data/processed/edges_medio.csv    media de ELO entre 1500 y 1999
+  data/processed/edges_alto.csv     media de ELO >= 2000
+  data/processed/resumen.txt        estadisticas del procesamiento
+
+Uso:
+  python src/python/procesaPartidas.py                    # todas las partidas
+  python src/python/procesaPartidas.py --max-games 1000   # prueba rapida
+"""
+
+import argparse
+import io
+from pathlib import Path
 
 import chess
 import chess.pgn
 import zstandard
-import io
-import csv
-
-from pathlib import Path
 
 
 # --------------------------------------------------
@@ -22,24 +38,47 @@ FICHERO = (
 
 SALIDA = RAIZ / "data" / "processed"
 
-MAX_PLY = 12
-MAX_PARTIDAS = 121332
+FRANJAS = ["total", "bajo", "medio", "alto"]
+
+RESULTADOS_VALIDOS = ["1-0", "0-1", "1/2-1/2"]
+
+
+def leer_argumentos():
+    parser = argparse.ArgumentParser(
+        description="Construye el grafo de aperturas a partir del PGN de Lichess."
+    )
+    parser.add_argument(
+        "--max-ply", type=int, default=12,
+        help="Numero maximo de medias jugadas por partida (por defecto 12)"
+    )
+    parser.add_argument(
+        "--max-games", type=int, default=None,
+        help="Numero maximo de partidas a leer (por defecto, todas)"
+    )
+    return parser.parse_args()
 
 
 # --------------------------------------------------
 # 2. ESTRUCTURAS PARA GUARDAR EL GRAFO
 # --------------------------------------------------
 
-# Cada posicion EPD tendra un identificador unico.
+# Cada posicion EPD tiene un identificador unico, comun a todas las franjas.
 nodos = {}
 
-# Cada movimiento conectara dos nodos.
-aristas = {}
+# Un diccionario de aristas por franja:
+# aristas[franja][(origen, destino, san)] = contadores
+aristas = {franja: {} for franja in FRANJAS}
 
 # Contadores de partidas.
 leidas = 0
-aceptadas = 0
-descartadas = 0
+validas = {franja: 0 for franja in FRANJAS}
+resultados = {franja: {"1-0": 0, "1/2-1/2": 0, "0-1": 0} for franja in FRANJAS}
+descartes = {
+    "errores de lectura": 0,
+    "resultado no valido": 0,
+    "ELO desconocido": 0,
+    "sin jugadas": 0,
+}
 
 
 # --------------------------------------------------
@@ -62,7 +101,7 @@ def registrar_nodo(epd, ply, secuencia):
 
         nodo = nodos[epd]
 
-        # Conservamos el camino mas corto conocido.
+        # Conservamos la profundidad minima y su secuencia.
         if ply < nodo["ply"]:
             nodo["ply"] = ply
             nodo["secuencia"] = secuencia
@@ -74,231 +113,262 @@ def registrar_nodo(epd, ply, secuencia):
 # 4. COMPROBAR LOS DATOS DE UNA PARTIDA
 # --------------------------------------------------
 
-def partida_valida(partida):
+def motivo_descarte(partida):
+    """Devuelve el motivo por el que se descarta la partida, o None si es valida."""
 
-    resultado = partida.headers.get("Result", "?")
+    if partida.errors:
+        return "errores de lectura"
+
+    if partida.headers.get("Result", "?") not in RESULTADOS_VALIDOS:
+        return "resultado no valido"
 
     elo_blancas = partida.headers.get("WhiteElo", "?")
     elo_negras = partida.headers.get("BlackElo", "?")
 
-    if resultado not in ["1-0", "0-1", "1/2-1/2"]:
-        return False
-
     if not elo_blancas.isdigit() or not elo_negras.isdigit():
-        return False
+        return "ELO desconocido"
 
-    return True
+    if partida.next() is None:
+        return "sin jugadas"
+
+    return None
+
+
+def franja_elo(partida):
+    """Franja segun la media del ELO de los dos jugadores."""
+
+    media = (
+        int(partida.headers["WhiteElo"])
+        + int(partida.headers["BlackElo"])
+    ) / 2
+
+    if media < 1500:
+        return "bajo"
+    if media < 2000:
+        return "medio"
+    return "alto"
 
 
 # --------------------------------------------------
 # 5. PROCESAR UNA PARTIDA
 # --------------------------------------------------
 
-def procesar_partida(partida):
+def procesar_partida(partida, max_ply):
 
     tablero = partida.board()
 
     resultado = partida.headers["Result"]
 
-    # Guardamos el resultado de la partida.
     blancas = 1 if resultado == "1-0" else 0
     tablas = 1 if resultado == "1/2-1/2" else 0
     negras = 1 if resultado == "0-1" else 0
 
     secuencia = []
 
-    # Registramos la posicion inicial.
-    origen_epd = tablero.epd()
+    # La posicion inicial se registra primero: es siempre el nodo 0.
+    registrar_nodo(tablero.epd(), 0, "")
 
-    origen_id = registrar_nodo(
-        origen_epd, 0, ""
-    )
-
-    # Evitamos contar dos veces una misma arista
-    # dentro de la misma partida.
+    # Una partida que repite posiciones puede usar dos veces la misma
+    # arista: la contamos una sola vez por partida.
     aristas_partida = set()
 
     for ply, movimiento in enumerate(
         partida.mainline_moves(), start=1
     ):
 
-        if ply > MAX_PLY:
+        if ply > max_ply:
             break
 
         # Posicion antes del movimiento.
-        origen_epd = tablero.epd()
-
         origen_id = registrar_nodo(
-            origen_epd,
+            tablero.epd(),
             ply - 1,
             " ".join(secuencia)
         )
 
-        # Notacion del movimiento.
+        # Notacion del movimiento (antes de ejecutarlo).
         san = tablero.san(movimiento)
 
-        # Ejecutamos el movimiento.
         tablero.push(movimiento)
-
-        # Posicion despues del movimiento.
-        destino_epd = tablero.epd()
-
         secuencia.append(san)
 
+        # Posicion despues del movimiento.
         destino_id = registrar_nodo(
-            destino_epd,
+            tablero.epd(),
             ply,
             " ".join(secuencia)
         )
 
-        # Identificamos la arista.
-        clave = (origen_id, destino_id, san)
+        aristas_partida.add((origen_id, destino_id, san))
 
-        aristas_partida.add(clave)
+    # Cada partida suma en el grafo total y en el de su franja de ELO.
+    for franja in ["total", franja_elo(partida)]:
 
-    # Sumamos una vez por partida cada arista utilizada.
-    for clave in aristas_partida:
+        validas[franja] += 1
+        resultados[franja][resultado] += 1
 
-        if clave not in aristas:
+        for clave in aristas_partida:
 
-            aristas[clave] = {
-                "partidas": 0,
-                "blancas": 0,
-                "tablas": 0,
-                "negras": 0
-            }
+            if clave not in aristas[franja]:
+                aristas[franja][clave] = {
+                    "partidas": 0,
+                    "blancas": 0,
+                    "tablas": 0,
+                    "negras": 0
+                }
 
-        aristas[clave]["partidas"] += 1
-        aristas[clave]["blancas"] += blancas
-        aristas[clave]["tablas"] += tablas
-        aristas[clave]["negras"] += negras
-
-
-# --------------------------------------------------
-# 6. LEER EL ARCHIVO DE LICHESS
-# --------------------------------------------------
-
-print("Comprobando archivo...")
-
-if not FICHERO.exists():
-    raise FileNotFoundError(FICHERO)
-
-print("Archivo encontrado.")
-print("Comenzando procesamiento...")
-
-archivo = open(FICHERO, "rb")
-
-lector = zstandard.ZstdDecompressor().stream_reader(archivo)
-
-texto = io.TextIOWrapper(lector, encoding="utf-8")
-
-try:
-
-    while leidas < MAX_PARTIDAS:
-
-        partida = chess.pgn.read_game(texto)
-
-        if partida is None:
-            break
-
-        leidas += 1
-
-        if partida.errors or not partida_valida(partida):
-            descartadas += 1
-            continue
-
-        procesar_partida(partida)
-
-        aceptadas += 1
-
-        if leidas % 10 == 0:
-            print("Partidas leidas:", leidas)
-
-finally:
-    texto.close()
+            datos = aristas[franja][clave]
+            datos["partidas"] += 1
+            datos["blancas"] += blancas
+            datos["tablas"] += tablas
+            datos["negras"] += negras
 
 
 # --------------------------------------------------
-# 7. CREAR LA CARPETA DE RESULTADOS
+# 6. EXPORTAR LOS CSV
+# --------------------------------------------------
+# El C++ parte cada linea por comas y no entiende comillas, asi que
+# escribimos las lineas a mano. Ningun campo contiene comas (EPD, SAN y
+# secuencias de jugadas no las usan).
+
+def exportar_nodos(fichero):
+
+    with open(fichero, "w", encoding="utf-8", newline="\n") as f:
+
+        f.write("id,ply,epd,secuencia\n")
+
+        # Los nodos se escriben en orden de id (0, 1, 2, ...).
+        for epd, nodo in sorted(nodos.items(), key=lambda par: par[1]["id"]):
+            f.write(f"{nodo['id']},{nodo['ply']},{epd},{nodo['secuencia']}\n")
+
+
+def exportar_aristas(fichero, aristas_franja):
+
+    with open(fichero, "w", encoding="utf-8", newline="\n") as f:
+
+        f.write("origen,destino,san,partidas,blancas,tablas,negras\n")
+
+        # Orden fijo por (origen, destino, san): la salida es identica en
+        # cada ejecucion (el orden de un set de Python cambia entre
+        # ejecuciones).
+        for clave in sorted(aristas_franja):
+
+            origen, destino, san = clave
+            d = aristas_franja[clave]
+
+            f.write(
+                f"{origen},{destino},{san},{d['partidas']},"
+                f"{d['blancas']},{d['tablas']},{d['negras']}\n"
+            )
+
+
+def escribir_resumen(fichero, args):
+
+    nodos_franja = {}
+    for franja in FRANJAS:
+        usados = {0}
+        for origen, destino, _ in aristas[franja]:
+            usados.add(origen)
+            usados.add(destino)
+        nodos_franja[franja] = len(usados)
+
+    lineas = [
+        "RESUMEN DEL PREPROCESADO",
+        "=" * 40,
+        f"Fichero: {FICHERO.name}",
+        f"Profundidad maxima (max-ply): {args.max_ply}",
+        f"Limite de partidas (max-games): {args.max_games or 'todas'}",
+        "",
+        f"Partidas leidas: {leidas}",
+        f"Partidas descartadas: {sum(descartes.values())}",
+    ]
+    for motivo, cantidad in descartes.items():
+        lineas.append(f"  - {motivo}: {cantidad}")
+
+    lineas += ["", "Partidas validas por franja:"]
+    for franja in FRANJAS:
+        lineas.append(f"  - {franja}: {validas[franja]}")
+
+    lineas += ["", "Resultados por franja (blancas / tablas / negras):"]
+    for franja in FRANJAS:
+        r = resultados[franja]
+        lineas.append(
+            f"  - {franja}: {r['1-0']} / {r['1/2-1/2']} / {r['0-1']}"
+        )
+
+    lineas += ["", f"Nodos en nodes.csv: {len(nodos)}", "",
+               "Grafo por franja (nodos usados / aristas):"]
+    for franja in FRANJAS:
+        lineas.append(
+            f"  - {franja}: {nodos_franja[franja]} nodos, "
+            f"{len(aristas[franja])} aristas"
+        )
+
+    texto = "\n".join(lineas) + "\n"
+
+    with open(fichero, "w", encoding="utf-8", newline="\n") as f:
+        f.write(texto)
+
+    return texto
+
+
+# --------------------------------------------------
+# 7. PROGRAMA PRINCIPAL
 # --------------------------------------------------
 
-SALIDA.mkdir(parents=True, exist_ok=True)
+def main():
+    global leidas
+
+    args = leer_argumentos()
+
+    print("Comprobando archivo...")
+
+    if not FICHERO.exists():
+        raise FileNotFoundError(
+            f"{FICHERO}\nEjecuta antes: python src/python/download.py"
+        )
+
+    print("Comenzando procesamiento...")
+
+    archivo = open(FICHERO, "rb")
+    lector = zstandard.ZstdDecompressor().stream_reader(archivo)
+    texto = io.TextIOWrapper(lector, encoding="utf-8")
+
+    try:
+
+        while args.max_games is None or leidas < args.max_games:
+
+            partida = chess.pgn.read_game(texto)
+
+            if partida is None:
+                break
+
+            leidas += 1
+
+            motivo = motivo_descarte(partida)
+
+            if motivo is not None:
+                descartes[motivo] += 1
+            else:
+                procesar_partida(partida, args.max_ply)
+
+            if leidas % 10000 == 0:
+                print("Partidas leidas:", leidas)
+
+    finally:
+        texto.close()
+
+    SALIDA.mkdir(parents=True, exist_ok=True)
+
+    exportar_nodos(SALIDA / "nodes.csv")
+
+    for franja in FRANJAS:
+        exportar_aristas(SALIDA / f"edges_{franja}.csv", aristas[franja])
+
+    print()
+    print(escribir_resumen(SALIDA / "resumen.txt", args))
+    print("Ficheros creados en:", SALIDA)
 
 
-# --------------------------------------------------
-# 8. EXPORTAR LOS NODOS A CSV
-# --------------------------------------------------
-
-fichero_nodos = SALIDA / "nodes.csv"
-
-with open(fichero_nodos, "w", newline="", encoding="utf-8") as f:
-
-    escritor = csv.writer(f)
-
-    escritor.writerow([
-        "id", "ply", "epd", "secuencia"
-    ])
-
-    for epd, nodo in nodos.items():
-
-        escritor.writerow([
-            nodo["id"],
-            nodo["ply"],
-            epd,
-            nodo["secuencia"]
-        ])
-
-
-# --------------------------------------------------
-# 9. EXPORTAR LAS ARISTAS A CSV
-# --------------------------------------------------
-
-fichero_aristas = SALIDA / "edges.csv"
-
-with open(fichero_aristas, "w", newline="", encoding="utf-8") as f:
-
-    escritor = csv.writer(f)
-
-    escritor.writerow([
-        "origen",
-        "destino",
-        "san",
-        "partidas",
-        "blancas",
-        "tablas",
-        "negras"
-    ])
-
-    for clave, datos in aristas.items():
-
-        origen, destino, san = clave
-
-        escritor.writerow([
-            origen,
-            destino,
-            san,
-            datos["partidas"],
-            datos["blancas"],
-            datos["tablas"],
-            datos["negras"]
-        ])
-
-
-# --------------------------------------------------
-# 10. RESUMEN FINAL
-# --------------------------------------------------
-
-print("\n--- RESUMEN DEL PROCESAMIENTO ---")
-
-print("Partidas leidas:", leidas)
-print("Partidas aceptadas:", aceptadas)
-print("Partidas descartadas:", descartadas)
-
-print("Numero de nodos:", len(nodos))
-print("Numero de aristas:", len(aristas))
-
-print("\nArchivos creados:")
-print(fichero_nodos)
-print(fichero_aristas)
-
-print("\nProcesamiento terminado.")
+if __name__ == "__main__":
+    main()

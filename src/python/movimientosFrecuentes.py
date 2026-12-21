@@ -6,7 +6,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 CARPETA = RAIZ / "data" / "processed"
 
 ARCHIVO_NODOS = CARPETA / "nodes.csv"
-ARCHIVO_ARISTAS = CARPETA / "edges.csv"
+ARCHIVO_ARISTAS = CARPETA / "edges_total.csv"
 ARCHIVO_SALIDA = CARPETA / "movimientos_frecuentes.csv"
 
 # Leer las posiciones

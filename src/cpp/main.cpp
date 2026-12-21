@@ -6,9 +6,11 @@ using namespace std;
 
 int main(int argc, char* argv[]) {
     if (argc < 3) {
-        cerr << "Uso: " << argv[0] << " <nodes.csv> <edges.csv>" << endl;
+        cerr << "Uso: " << argv[0] << " <nodes.csv> <edges.csv> [etiqueta]" << endl;
+        cerr << "  etiqueta: nombre para los ficheros de results/ (por defecto \"mini\")" << endl;
         return 1;
     }
+    string etiqueta = (argc >= 4) ? argv[3] : "mini";
 
     Grafo g;
     if (!g.cargarNodos(argv[1])) return 1;
@@ -16,14 +18,27 @@ int main(int argc, char* argv[]) {
 
     cout << "Nodos:   " << g.numNodos() << endl;
     cout << "Aristas: " << g.numAristas() << endl;
-    analizarGrados(g, "results/grados_mini.csv");
-    vector<int> nivel = bfsNiveles(g, 0, "results/bfs_mini.csv");
-    // Comprobación cruzada: el nivel BFS debe coincidir con el ply mínimo de Python
-    int distintos = 0;
+    analizarGrados(g, "results/grados_" + etiqueta + ".csv");
+    vector<int> nivel = bfsNiveles(g, 0, "results/bfs_" + etiqueta + ".csv");
+
+    // Comprobación cruzada con el ply mínimo calculado en Python.
+    // El BFS da la distancia mínima en el GRAFO, que puede combinar trozos de
+    // partidas distintas (atajos por transposición), así que solo se cumple
+    // nivel <= ply. Nivel > ply indicaría un error. Solo tiene sentido en el
+    // grafo total: en una franja faltan partidas y los caminos pueden ser más largos.
+    int iguales = 0, atajos = 0, mayores = 0, inalcanzables = 0;
     for (int i = 0; i < g.numNodos(); i++) {
-        if (nivel[i] != g.nodos[i].ply) distintos++;
+        if (nivel[i] == -1) inalcanzables++;
+        else if (nivel[i] == g.nodos[i].ply) iguales++;
+        else if (nivel[i] < g.nodos[i].ply) atajos++;
+        else mayores++;
     }
-    cout << "Nodos con nivel BFS distinto del ply de Python: " << distintos << endl;
+    cout << "Comprobacion BFS frente a ply de Python:" << endl;
+    cout << "  nivel = ply: " << iguales << endl;
+    cout << "  nivel < ply (atajos por transposicion): " << atajos << endl;
+    cout << "  nivel > ply (en el grafo total seria un ERROR): " << mayores << endl;
+    cout << "  no alcanzables desde el nodo 0: " << inalcanzables << endl;
+
     detectarCiclos(g);
     return 0;
 }
