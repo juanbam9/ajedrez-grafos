@@ -376,12 +376,12 @@ El grafo total contiene solo **20 arcos de retroceso** entre 469.418 aristas, to
 
 ## 12. Uso de la IA
 
-Utilizamos Claude (Anthropic), y Pedro utilizó además [herramienta], como apoyo durante todo el proyecto. El detalle por sesiones está en `docs/uso_ia.md`. En resumen:
+Utilizamos Claude (Anthropic), y Pedro utilizó además Gemini, como apoyo durante todo el proyecto. El detalle por sesiones está en `docs/uso_ia.md`. En resumen:
 
 - **Planificación:** la IA revisó la idea inicial y propuso cambios clave: preprocesar con `python-chess`, construir un grafo por franja de nivel y limitar la profundidad.
 - **Programación guiada:** en la mayor parte del código Python y C++, la IA explicaba el objetivo y daba la estructura con huecos que completábamos nosotros, corrigiendo nuestros errores. Antes de ejecutar algo predecíamos el resultado, y validamos todos los algoritmos con el grafo de prueba calculado a mano.
 - **Dijkstra:** la IA propuso usar −log(p) como coste y escribió el código; nosotros completamos la relajación y validamos el resultado con el grafo de prueba calculado a mano.
-- **Trabajo hecho directamente por la IA:** la corrección del preprocesado y de la validación al integrar el pull request, los scripts de gráficas, de visualización del grafo y del explorador web, y los borradores de esta memoria y de la documentación, que revisamos nosotros.
+- **Trabajo hecho directamente por la IA:** la corrección del preprocesado y de la validación al integrar el pull request, los scripts de gráficas, de visualización del grafo y del explorador web.
 - **Verificación:** ningún resultado de la IA se aceptó sin comprobarlo con datos. Un ejemplo: la IA afirmó al principio que el nivel BFS y la profundidad de Python coincidirían siempre. Los datos lo desmintieron y la propiedad correcta (nivel ≤ ply) se convirtió en un resultado del trabajo. Otro: un cambio propuesto por la IA en Dijkstra introdujo una escritura fuera de los límites de un vector, que detectamos porque el programa fallaba al ejecutarlo sobre las franjas; se corrigió y se verificó con AddressSanitizer, una herramienta que detecta accesos indebidos a memoria.
 
 ## 13. Aportación de cada miembro
